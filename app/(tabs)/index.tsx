@@ -1,48 +1,403 @@
-import { ScrollView, Text, View, TouchableOpacity } from "react-native";
-
+import { Ionicons } from "@expo/vector-icons";
+import { useEffect, useMemo, useState } from "react";
+import {
+  Image,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+import { EditReminderSheet } from "@/components/edit-reminder-sheet";
+import { ReminderCard } from "@/components/reminder-card";
+import { ReminderPreview } from "@/components/reminder-preview";
 import { ScreenContainer } from "@/components/screen-container";
+import { useReminderStore } from "@/hooks/use-reminder-store";
+import { BACKGROUNDS, getBackground } from "@/lib/reminder/backgrounds";
+import { getColorStage, stageColors } from "@/lib/reminder/rules";
+import type { DisplayMode, TodoItem } from "@/lib/reminder/types";
 
-/**
- * Home Screen - NativeWind Example
- *
- * This template uses NativeWind (Tailwind CSS for React Native).
- * You can use familiar Tailwind classes directly in className props.
- *
- * Key patterns:
- * - Use `className` instead of `style` for most styling
- * - Theme colors: use tokens directly (bg-background, text-foreground, bg-primary, etc.); no dark: prefix needed
- * - Responsive: standard Tailwind breakpoints work on web
- * - Custom colors defined in tailwind.config.js
- */
+const MODES: { id: DisplayMode; label: string; short: string }[] = [
+  { id: "TEXT_SYMBOL", label: "文字 + 符号", short: "全显" },
+  { id: "TEXT", label: "文字", short: "文字" },
+  { id: "SYMBOL", label: "符号", short: "符号" },
+];
+
+const formatToday = () =>
+  new Intl.DateTimeFormat("zh-CN", { month: "long", day: "numeric", weekday: "short" }).format(
+    new Date(),
+  );
+
 export default function HomeScreen() {
+  return <ReminderHome />;
+}
+
+function ReminderHome() {
+  const store = useReminderStore();
+  const [now, setNow] = useState(() => new Date());
+  const [editorVisible, setEditorVisible] = useState(false);
+  const [editingItem, setEditingItem] = useState<TodoItem | null>(null);
+  const [quickText, setQuickText] = useState("");
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<TodoItem | null>(null);
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 60_000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const currentItem = store.activeItems[0] ?? null;
+  const selectedBackground = getBackground(store.settings.backgroundId);
+  const stages = useMemo(
+    () =>
+      store.activeItems.reduce(
+        (result, item) => {
+          const stage = getColorStage(item, now);
+          result[stage] += 1;
+          return result;
+        },
+        { GREEN: 0, YELLOW: 0, RED: 0, GRAY: 0 } as Record<"GREEN" | "YELLOW" | "RED" | "GRAY", number>,
+      ),
+    [now, store.activeItems],
+  );
+
+  async function saveQuickText() {
+    const saved = await store.addItem({
+      text: quickText,
+      occurAt: null,
+      isImportant: false,
+      isUrgent: false,
+      symbolId: "dot",
+    });
+    if (!saved) {
+      setFeedback("先写下一件要记得的事");
+      return;
+    }
+    setQuickText("");
+    setFeedback("已留在列表里");
+  }
+
+  function openNewItem() {
+    setEditingItem(null);
+    setEditorVisible(true);
+  }
+
+  function openEditItem(item: TodoItem) {
+    setEditingItem(item);
+    setEditorVisible(true);
+  }
+
+  async function saveEditor(input: Parameters<typeof store.addItem>[0]) {
+    if (editingItem) {
+      await store.updateItem(editingItem.id, input);
+      setFeedback("提醒已更新");
+    } else {
+      await store.addItem(input);
+      setFeedback("已加入提醒");
+    }
+  }
+
+  async function confirmDelete() {
+    if (!deleteTarget) return;
+    await store.deleteItem(deleteTarget.id);
+    setDeleteTarget(null);
+    setFeedback("已从当前提醒中移除");
+  }
+
+  if (!store.hydrated) {
+    return (
+      <ScreenContainer>
+        <View className="flex-1 items-center justify-center bg-[#F4F1EA]">
+          <View className="h-12 w-12 items-center justify-center rounded-2xl bg-[#17302D]">
+            <Text className="text-2xl text-[#FFF9EA]">⌁</Text>
+          </View>
+          <Text className="mt-4 text-[14px] font-semibold text-[#17302D]">正在打开你的提醒</Text>
+        </View>
+      </ScreenContainer>
+    );
+  }
+
   return (
-    <ScreenContainer className="p-6">
-      <ScrollView contentContainerStyle={{ flexGrow: 1 }}>
-        <View className="flex-1 gap-8">
-          {/* Hero Section */}
-          <View className="items-center gap-2">
-            <Text className="text-4xl font-bold text-foreground">Welcome</Text>
-            <Text className="text-base text-muted text-center">
-              Edit app/(tabs)/index.tsx to get started
-            </Text>
+    <ScreenContainer containerClassName="bg-[#F4F1EA]" edges={["top", "left", "right", "bottom"]}>
+      <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === "ios" ? "padding" : undefined}>
+        <ScrollView
+          contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 148 }}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View className="flex-row items-center justify-between">
+            <View className="flex-row items-center">
+              <View className="mr-3 h-10 w-10 items-center justify-center rounded-[15px] bg-[#17302D]">
+                <Text className="text-[22px] text-[#FFF9EA]">⌁</Text>
+              </View>
+              <View>
+                <Text className="text-[11px] font-bold tracking-[2px] text-[#6F7C75]">LOCKREMIND</Text>
+                <Text className="mt-0.5 text-[21px] font-bold text-[#17302D]">留在眼前的事</Text>
+              </View>
+            </View>
+            <Pressable
+              accessibilityLabel="打开语音识别说明"
+              onPress={() => setFeedback("在线语音识别将在下一切片接入；现在可以先用文字记录。")}
+              hitSlop={12}
+              style={({ pressed }) => ({
+                opacity: pressed ? 0.55 : 1,
+                height: 38,
+                width: 38,
+                alignItems: "center",
+                justifyContent: "center",
+                borderRadius: 19,
+                backgroundColor: "#E3ECE5",
+              })}
+            >
+              <Ionicons name="mic-outline" size={20} color="#17302D" />
+            </Pressable>
           </View>
 
-          {/* Example Card */}
-          <View className="w-full max-w-sm self-center bg-surface rounded-2xl p-6 shadow-sm border border-border">
-            <Text className="text-lg font-semibold text-foreground mb-2">NativeWind Ready</Text>
-            <Text className="text-sm text-muted leading-relaxed">
-              Use Tailwind CSS classes directly in your React Native components.
-            </Text>
+          <View className="mt-7 flex-row items-end justify-between">
+            <View>
+              <Text className="text-[12px] font-medium text-[#758078]">{formatToday()}</Text>
+              <Text className="mt-1 text-[28px] font-bold tracking-[-0.5px] text-[#17302D]">
+                {store.activeItems.length === 0 ? "今天，留一点空间" : `${store.activeItems.length} 件在眼前`}
+              </Text>
+            </View>
+            <View className="items-end">
+              <Text className="text-[11px] font-semibold uppercase tracking-[1px] text-[#758078]">状态</Text>
+              <View className="mt-2 flex-row gap-2">
+                {(["GREEN", "YELLOW", "RED", "GRAY"] as const).map((stage) => (
+                  <View key={stage} className="flex-row items-center">
+                    <View className="mr-1 h-2 w-2 rounded-full" style={{ backgroundColor: stageColors[stage].solid }} />
+                    <Text className="text-[11px] font-semibold text-[#758078]">{stages[stage]}</Text>
+                  </View>
+                ))}
+              </View>
+            </View>
           </View>
 
-          {/* Example Button */}
-          <View className="items-center">
-            <TouchableOpacity className="bg-primary px-6 py-3 rounded-full active:opacity-80">
-              <Text className="text-background font-semibold">Get Started</Text>
-            </TouchableOpacity>
+          <View className="mt-6">
+            <ReminderPreview item={currentItem} settings={store.settings} />
+            <View className="mt-3 flex-row items-center justify-between">
+              <Text className="text-[12px] font-semibold text-[#6F7C75]">锁屏预览 · {selectedBackground.name}</Text>
+              <Text className="text-[11px] font-medium text-[#8B958F]">颜色会随时间变化</Text>
+            </View>
+          </View>
+
+          <View className="mt-7 flex-row items-center justify-between">
+            <Text className="text-[18px] font-bold text-[#17302D]">当前提醒</Text>
+            <Pressable onPress={openNewItem} hitSlop={10} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
+              <Text className="text-[13px] font-bold text-[#567A63]">+ 新建</Text>
+            </Pressable>
+          </View>
+
+          {store.error ? (
+            <View className="mt-3 rounded-2xl border border-[#E5C4B7] bg-[#F8E4DF] p-4">
+              <Text className="text-[13px] font-semibold text-[#81564D]">{store.error}</Text>
+              <Pressable onPress={() => void store.retry()} className="mt-2">
+                <Text className="text-[12px] font-bold text-[#C96857]">重新读取</Text>
+              </Pressable>
+            </View>
+          ) : null}
+
+          <View className="mt-3">
+            {store.activeItems.length > 0 ? (
+              store.activeItems.map((item) => (
+                <ReminderCard
+                  key={item.id}
+                  item={item}
+                  stage={getColorStage(item, now)}
+                  onComplete={() => void store.toggleComplete(item.id)}
+                  onPress={() => openEditItem(item)}
+                  onDelete={() => setDeleteTarget(item)}
+                />
+              ))
+            ) : (
+              <View className="rounded-[24px] border border-dashed border-[#C9CEC6] bg-[#F9F6EF] px-5 py-7">
+                <Text className="text-[28px] text-[#6FA77A]">✦</Text>
+                <Text className="mt-3 text-[17px] font-bold text-[#17302D]">还没有正在提醒的事</Text>
+                <Text className="mt-1 max-w-[280px] text-[13px] leading-5 text-[#758078]">
+                  写下一个即将发生的动作，或者先用符号把它留在锁屏上。
+                </Text>
+                <Pressable
+                  onPress={openNewItem}
+                  style={({ pressed }) => ({
+                    opacity: pressed ? 0.8 : 1,
+                    alignSelf: "flex-start",
+                    marginTop: 16,
+                    borderRadius: 15,
+                    backgroundColor: "#17302D",
+                    paddingHorizontal: 14,
+                    paddingVertical: 10,
+                  })}
+                >
+                  <Text className="text-[13px] font-bold text-[#FFF9EA]">写下一件事</Text>
+                </Pressable>
+              </View>
+            )}
+          </View>
+
+          <View className="mt-7 rounded-[24px] border border-[#E2DED2] bg-[#F9F6EF] p-4">
+            <View className="flex-row items-center justify-between">
+              <View>
+                <Text className="text-[13px] font-bold text-[#17302D]">锁屏显示方式</Text>
+                <Text className="mt-1 text-[11px] text-[#7E8981]">时间始终显示，内容由你决定</Text>
+              </View>
+              <Ionicons name="eye-outline" size={20} color="#6F7C75" />
+            </View>
+            <View className="mt-4 flex-row gap-2">
+              {MODES.map((mode) => {
+                const selected = store.settings.displayMode === mode.id;
+                return (
+                  <Pressable
+                    key={mode.id}
+                    onPress={() => void store.updateSettings({ displayMode: mode.id })}
+                    style={({ pressed }) => ({
+                      opacity: pressed ? 0.72 : 1,
+                      flex: 1,
+                      borderRadius: 14,
+                      borderWidth: 1,
+                      borderColor: selected ? "#17302D" : "#E2DED2",
+                      backgroundColor: selected ? "#DDE9E0" : "#F4F1EA",
+                      paddingVertical: 10,
+                      alignItems: "center",
+                    })}
+                  >
+                    <Text className="text-[12px] font-bold" style={{ color: selected ? "#17302D" : "#778179" }}>
+                      {mode.short}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+
+          <View className="mt-7">
+            <View className="flex-row items-end justify-between">
+              <View>
+                <Text className="text-[18px] font-bold text-[#17302D]">背景</Text>
+                <Text className="mt-1 text-[12px] text-[#7E8981]">淡一点，让提醒更清楚</Text>
+              </View>
+              <Text className="text-[11px] font-semibold text-[#7E8981]">{BACKGROUNDS.length} 张内置图</Text>
+            </View>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mt-3" contentContainerStyle={{ gap: 10 }}>
+              {BACKGROUNDS.map((background) => {
+                const selected = background.id === store.settings.backgroundId;
+                return (
+                  <Pressable
+                    key={background.id}
+                    onPress={() => void store.updateSettings({ backgroundId: background.id })}
+                    style={({ pressed }) => ({
+                      opacity: pressed ? 0.78 : 1,
+                      width: 86,
+                      height: 104,
+                      overflow: "hidden",
+                      borderRadius: 18,
+                      borderWidth: selected ? 2 : 1,
+                      borderColor: selected ? "#17302D" : "#E2DED2",
+                      backgroundColor: background.fallbackColor,
+                    })}
+                  >
+                    <Image source={{ uri: background.uri }} resizeMode="cover" style={{ flex: 1, opacity: 0.9 }} />
+                    <View className="absolute inset-x-0 bottom-0 bg-black/20 px-2 py-1.5">
+                      <Text className="text-[11px] font-bold text-white">{background.name}</Text>
+                    </View>
+                    {selected ? (
+                      <View className="absolute right-2 top-2 h-5 w-5 items-center justify-center rounded-full bg-[#17302D]">
+                        <Ionicons name="checkmark" size={13} color="#FFF9EA" />
+                      </View>
+                    ) : null}
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </View>
+        </ScrollView>
+
+        <View className="absolute inset-x-0 bottom-0 border-t border-[#E2DED2] bg-[#F4F1EA] px-5 pb-3 pt-3">
+          <View className="flex-row items-center rounded-[22px] border border-[#D9D8CC] bg-[#FFFCF6] px-3 py-2">
+            <TextInput
+              value={quickText}
+              onChangeText={setQuickText}
+              onSubmitEditing={() => void saveQuickText()}
+              returnKeyType="done"
+              placeholder="写下现在不能忘的事…"
+              placeholderTextColor="#98A099"
+              className="min-h-[42px] flex-1 px-2 text-[15px] text-[#17302D]"
+            />
+            <Pressable
+              onPress={() => setFeedback("在线语音识别将在下一切片接入；现在可以先用文字记录。")}
+              accessibilityLabel="语音输入"
+              hitSlop={8}
+              style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1, padding: 8 })}
+            >
+              <Ionicons name="mic-outline" size={20} color="#6F7C75" />
+            </Pressable>
+            <Pressable
+              onPress={() => void saveQuickText()}
+              accessibilityLabel="保存事项"
+              hitSlop={8}
+              style={({ pressed }) => ({
+                opacity: pressed ? 0.78 : 1,
+                height: 38,
+                width: 38,
+                alignItems: "center",
+                justifyContent: "center",
+                borderRadius: 19,
+                backgroundColor: "#17302D",
+              })}
+            >
+              <Ionicons name="arrow-up" size={18} color="#FFF9EA" />
+            </Pressable>
+          </View>
+          <Text className="mt-2 text-center text-[10px] font-medium text-[#8D9690]">本机保存 · 不上传你的提醒内容</Text>
+        </View>
+      </KeyboardAvoidingView>
+
+      <EditReminderSheet
+        key={editingItem?.id ?? "new-reminder"}
+        visible={editorVisible}
+        item={editingItem}
+        onClose={() => setEditorVisible(false)}
+        onSave={saveEditor}
+        onDelete={
+          editingItem
+            ? async () => {
+                setEditorVisible(false);
+                setDeleteTarget(editingItem);
+              }
+            : undefined
+        }
+      />
+
+      <Modal visible={Boolean(deleteTarget)} transparent animationType="fade" onRequestClose={() => setDeleteTarget(null)}>
+        <View className="flex-1 items-center justify-center bg-black/35 px-7">
+          <View className="w-full rounded-[26px] bg-[#FFFCF6] p-5">
+            <Text className="text-[19px] font-bold text-[#17302D]">移除这件提醒？</Text>
+            <Text className="mt-2 text-[13px] leading-5 text-[#758078]">删除后不会再出现在当前锁屏预览，也不会触发后续提醒。</Text>
+            <View className="mt-5 flex-row gap-3">
+              <Pressable onPress={() => setDeleteTarget(null)} className="flex-1 rounded-2xl bg-[#F0EEE6] py-3">
+                <Text className="text-center text-[13px] font-bold text-[#6F7C75]">先不删</Text>
+              </Pressable>
+              <Pressable onPress={() => void confirmDelete()} className="flex-1 rounded-2xl bg-[#C96857] py-3">
+                <Text className="text-center text-[13px] font-bold text-[#FFF9EA]">确认删除</Text>
+              </Pressable>
+            </View>
           </View>
         </View>
-      </ScrollView>
+      </Modal>
+
+      <Modal visible={Boolean(feedback)} transparent animationType="fade" onRequestClose={() => setFeedback(null)}>
+        <Pressable className="flex-1 items-center justify-center bg-black/30 px-7" onPress={() => setFeedback(null)}>
+          <View className="w-full rounded-[24px] bg-[#FFFCF6] p-5">
+            <Text className="text-[17px] font-bold text-[#17302D]">提醒</Text>
+            <Text className="mt-2 text-[13px] leading-5 text-[#758078]">{feedback}</Text>
+            <Pressable onPress={() => setFeedback(null)} className="mt-5 rounded-2xl bg-[#17302D] py-3">
+              <Text className="text-center text-[13px] font-bold text-[#FFF9EA]">知道了</Text>
+            </Pressable>
+          </View>
+        </Pressable>
+      </Modal>
     </ScreenContainer>
   );
 }
