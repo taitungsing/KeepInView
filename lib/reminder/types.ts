@@ -23,6 +23,9 @@ export interface TodoItem {
 export interface DisplaySettings {
   displayMode: DisplayMode;
   backgroundId: string;
+  notificationsEnabled: boolean;
+  soundEnabled: boolean;
+  vibrationEnabled: boolean;
 }
 
 export interface ReminderBackground {

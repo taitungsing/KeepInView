@@ -6,13 +6,13 @@
 - 实现环境：Manus Cloud Mobile
 - 技术栈：Expo Router + React Native + TypeScript + NativeWind；后续按需接入 Android/iOS 原生适配
 - 数据边界：事项、设置和本地资源优先存储在设备端；不创建 App 自有账号、不做事项云同步、不上传自定义图片；托管 starter 的服务层只保留模板能力，不作为产品事项数据源
-- 当前切片：`CHANGE-001`
+- 当前切片：`CHANGE-004`
 
 ## 产品范围保留
 
 事项文字、发生时间（可为空）、重要/紧急属性、代表符号、完成/删除；底部文字输入和在线语音识别入口；内置淡雅抽象简笔画背景和自定义图片；全局隐私显示模式；绿色/黄色/红色/灰色时间阶段；本地声音/震动提醒；Android 锁屏壁纸与通知/组件适配；iOS 锁屏图片导出、WidgetKit 和通知降级路径。
 
-本次切片只实现可在当前 Cloud Preview 中可靠验收的核心共享层：事项列表、输入/编辑、AsyncStorage 本机持久化、颜色规则、隐私模式预览、内置抽象背景选择。系统语音识别、通知调度、Android WallpaperManager、iOS WidgetKit/图片导出不在本切片中冒充已完成。
+本轮切片实现本机通知的共享调度层、通知正文隐私投影、声音/震动设置和事项变更后的排程重建。真实 Android/iOS 权限弹窗、通知展示和系统后台行为只标记为设备未测；Android WallpaperManager、iOS WidgetKit/图片导出仍不在本切片中冒充已完成。
 
 ## 实现架构
 

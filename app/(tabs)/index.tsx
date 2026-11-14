@@ -7,6 +7,7 @@ import {
   Platform,
   Pressable,
   ScrollView,
+  Switch,
   Text,
   TextInput,
   View,
@@ -228,6 +229,11 @@ function ReminderHome() {
               </Pressable>
             </View>
           ) : null}
+          {store.notificationNotice ? (
+            <View className="mt-3 rounded-2xl border border-[#E8D5A8] bg-[#FFF7DF] p-4">
+              <Text className="text-[12px] leading-5 text-[#806B38]">{store.notificationNotice}</Text>
+            </View>
+          ) : null}
 
           <View className="mt-3">
             {store.activeItems.length > 0 ? (
@@ -298,6 +304,43 @@ function ReminderHome() {
                   </Pressable>
                 );
               })}
+            </View>
+          </View>
+
+          <View className="mt-7 rounded-[24px] border border-[#E2DED2] bg-[#F9F6EF] p-4">
+            <View className="flex-row items-center justify-between">
+              <View className="flex-1 pr-3">
+                <Text className="text-[13px] font-bold text-[#17302D]">本机提醒通知</Text>
+                <Text className="mt-1 text-[11px] leading-4 text-[#7E8981]">只在事项有完整日期和时刻时排程，不上传提醒内容。</Text>
+              </View>
+              <Switch
+                value={store.settings.notificationsEnabled}
+                onValueChange={(value) => void store.updateSettings({ notificationsEnabled: value })}
+                trackColor={{ false: "#C9CEC6", true: "#9CC4A4" }}
+                thumbColor={store.settings.notificationsEnabled ? "#17302D" : "#F4F1EA"}
+              />
+            </View>
+            <View className="mt-3 border-t border-[#E2DED2] pt-3">
+              <View className="flex-row items-center justify-between">
+                <Text className="text-[13px] text-[#53615A]">声音</Text>
+                <Switch
+                  value={store.settings.soundEnabled}
+                  disabled={!store.settings.notificationsEnabled}
+                  onValueChange={(value) => void store.updateSettings({ soundEnabled: value })}
+                  trackColor={{ false: "#D5D9D2", true: "#9CC4A4" }}
+                  thumbColor={store.settings.soundEnabled ? "#17302D" : "#F4F1EA"}
+                />
+              </View>
+              <View className="mt-2 flex-row items-center justify-between">
+                <Text className="text-[13px] text-[#53615A]">震动</Text>
+                <Switch
+                  value={store.settings.vibrationEnabled}
+                  disabled={!store.settings.notificationsEnabled}
+                  onValueChange={(value) => void store.updateSettings({ vibrationEnabled: value })}
+                  trackColor={{ false: "#D5D9D2", true: "#9CC4A4" }}
+                  thumbColor={store.settings.vibrationEnabled ? "#17302D" : "#F4F1EA"}
+                />
+              </View>
             </View>
           </View>
 

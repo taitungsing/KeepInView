@@ -8,6 +8,7 @@ import {
   parseDateInput,
   parseTimeInput,
 } from "@/lib/reminder/rules";
+import { rebuildReminderNotifications } from "@/lib/reminder/notifications";
 import { getReminderSymbol } from "@/lib/reminder/symbols";
 import type { DisplaySettings, SymbolType, TodoItem } from "@/lib/reminder/types";
 
@@ -91,6 +92,7 @@ export function useReminderStore() {
   const [settings, setSettings] = useState<DisplaySettings>(DEFAULT_DISPLAY_SETTINGS);
   const [hydrated, setHydrated] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notificationNotice, setNotificationNotice] = useState<string | null>(null);
 
   const persistItems = useCallback(async (nextItems: TodoItem[]) => {
     await AsyncStorage.setItem(ITEMS_KEY, JSON.stringify(nextItems));
@@ -98,6 +100,17 @@ export function useReminderStore() {
 
   const persistSettings = useCallback(async (nextSettings: DisplaySettings) => {
     await AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(nextSettings));
+  }, []);
+
+  const syncNotifications = useCallback(async (nextItems: TodoItem[], nextSettings: DisplaySettings) => {
+    const result = await rebuildReminderNotifications(nextItems, nextSettings);
+    if (result.status === "DENIED") {
+      setNotificationNotice("提醒已保存，但系统通知权限未开启；请在系统设置中允许通知。");
+    } else if (result.status === "FAILED") {
+      setNotificationNotice("提醒已保存，但本机通知暂时无法排程；可以稍后重试。");
+    } else if (result.status === "SYNCED" || result.status === "DISABLED") {
+      setNotificationNotice(null);
+    }
   }, []);
 
   const load = useCallback(async () => {
@@ -125,7 +138,8 @@ export function useReminderStore() {
   }, []);
 
   useEffect(() => {
-    void load();
+    const timer = setTimeout(() => void load(), 0);
+    return () => clearTimeout(timer);
   }, [load]);
 
   const addItem = useCallback(
@@ -151,9 +165,10 @@ export function useReminderStore() {
       const nextItems = sortItems([nextItem, ...items]);
       setItems(nextItems);
       await persistItems(nextItems);
+      void syncNotifications(nextItems, settings);
       return true;
     },
-    [items, persistItems],
+    [items, persistItems, settings, syncNotifications],
   );
 
   const updateItem = useCallback(
@@ -187,9 +202,10 @@ export function useReminderStore() {
       );
       setItems(nextItems);
       await persistItems(nextItems);
+      void syncNotifications(nextItems, settings);
       return true;
     },
-    [items, persistItems],
+    [items, persistItems, settings, syncNotifications],
   );
 
   const toggleComplete = useCallback(
@@ -217,8 +233,9 @@ export function useReminderStore() {
       });
       setItems(sortItems(nextItems));
       await persistItems(nextItems);
+      void syncNotifications(nextItems, settings);
     },
-    [items, persistItems],
+    [items, persistItems, settings, syncNotifications],
   );
 
   const restoreItem = useCallback(
@@ -236,8 +253,9 @@ export function useReminderStore() {
       );
       setItems(sortItems(nextItems));
       await persistItems(nextItems);
+      void syncNotifications(nextItems, settings);
     },
-    [items, persistItems],
+    [items, persistItems, settings, syncNotifications],
   );
 
   const deleteItem = useCallback(
@@ -249,8 +267,9 @@ export function useReminderStore() {
       );
       setItems(sortItems(nextItems));
       await persistItems(nextItems);
+      void syncNotifications(nextItems, settings);
     },
-    [items, persistItems],
+    [items, persistItems, settings, syncNotifications],
   );
 
   const updateSettings = useCallback(
@@ -258,8 +277,9 @@ export function useReminderStore() {
       const nextSettings = { ...settings, ...patch };
       setSettings(nextSettings);
       await persistSettings(nextSettings);
+      void syncNotifications(items, nextSettings);
     },
-    [persistSettings, settings],
+    [items, persistSettings, settings, syncNotifications],
   );
 
   const activeItems = useMemo(() => {
@@ -276,6 +296,7 @@ export function useReminderStore() {
     settings,
     hydrated,
     error,
+    notificationNotice,
     retry: load,
     addItem,
     updateItem,

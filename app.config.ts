@@ -121,6 +121,12 @@ const config: ExpoConfig = {
       },
     ],
     [
+      "expo-notifications",
+      {
+        color: "#17302D",
+      },
+    ],
+    [
       "expo-video",
       {
         supportsBackgroundPlayback: true,

@@ -38,6 +38,9 @@ export const BACKGROUNDS: ReminderBackground[] = [
 export const DEFAULT_DISPLAY_SETTINGS: DisplaySettings = {
   displayMode: "TEXT_SYMBOL",
   backgroundId: BACKGROUNDS[0].id,
+  notificationsEnabled: true,
+  soundEnabled: true,
+  vibrationEnabled: true,
 };
 
 export function getBackground(id: string): ReminderBackground {
