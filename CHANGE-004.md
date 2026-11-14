@@ -1,7 +1,7 @@
 # CHANGE-004：本地通知、声音/震动与阈值重建
 
 - 基线：`SPEC-lockscreen-reminder-wallpaper v0.4`，API-08 后续原生切片
-- 状态：实现完成，待 checkpoint
+- 状态：已完成，Cloud checkpoint `1b32e37`
 - 目标关联：RULE-08、RULE-09、AC-11、TEST-07 至 TEST-13 中的本地通知部分
 
 ## 本次只做
