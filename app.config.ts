@@ -114,6 +114,13 @@ const config: ExpoConfig = {
       },
     ],
     [
+      "expo-speech-recognition",
+      {
+        microphonePermission: "Allow $(PRODUCT_NAME) to use the microphone for reminder voice input.",
+        speechRecognitionPermission: "Allow $(PRODUCT_NAME) to convert your voice into editable reminder text.",
+      },
+    ],
+    [
       "expo-video",
       {
         supportsBackgroundPlayback: true,

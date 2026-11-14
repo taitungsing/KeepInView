@@ -1,14 +1,19 @@
-export type TodoStatus = "ACTIVE" | "COMPLETED" | "EXPIRED" | "DELETED";
+export type TodoStatus = "ACTIVE" | "COMPLETED" | "DELETED";
 export type ColorStage = "GREEN" | "YELLOW" | "RED" | "GRAY";
 export type DisplayMode = "TEXT" | "SYMBOL" | "TEXT_SYMBOL";
+export type SymbolType = "emoji" | "textBadge";
 
 export interface TodoItem {
   id: string;
   text: string;
-  occurAt: string | null;
+  occurDate: string | null;
+  occurTime: string | null;
   isImportant: boolean;
   isUrgent: boolean;
-  symbolId: string;
+  symbolType: SymbolType;
+  symbolValue: string;
+  repeatDaily: boolean;
+  lastCompletedDate: string | null;
   status: TodoStatus;
   createdAt: string;
   updatedAt: string;
@@ -23,7 +28,7 @@ export interface DisplaySettings {
 export interface ReminderBackground {
   id: string;
   name: string;
-  uri: string;
+  source: number | { uri: string };
   fallbackColor: string;
   inkColor: string;
   accentColor: string;
@@ -33,4 +38,13 @@ export interface DisplayProjection {
   showText: boolean;
   showSymbol: boolean;
   showTime: true;
+}
+
+export interface SpeechParseDraft {
+  rawTranscript: string;
+  parsedText: string;
+  parsedDate: string | null;
+  parsedTime: string | null;
+  parseWarnings: string[];
+  confidence: number | null;
 }

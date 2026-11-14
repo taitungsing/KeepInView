@@ -5,13 +5,79 @@ import type {
   TodoItem,
 } from "./types";
 
-export function getColorStage(item: Pick<TodoItem, "occurAt" | "status">, now = new Date()): ColorStage {
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export function getLocalDateString(date: Date): string {
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+export function getLocalTimeString(date: Date): string {
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+export function parseDateInput(value: string): string | null {
+  const match = value.trim().match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/);
+  if (!match) return null;
+  const [, yearText, monthText, dayText] = match;
+  const year = Number(yearText);
+  const month = Number(monthText);
+  const day = Number(dayText);
+  const candidate = new Date(year, month - 1, day);
+  if (
+    candidate.getFullYear() !== year ||
+    candidate.getMonth() !== month - 1 ||
+    candidate.getDate() !== day
+  ) {
+    return null;
+  }
+  return `${yearText}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
+export function parseTimeInput(value: string): string | null {
+  const match = value.trim().match(/^(\d{1,2}):([0-5]\d)$/);
+  if (!match) return null;
+  const hour = Number(match[1]);
+  if (hour > 23) return null;
+  return `${String(hour).padStart(2, "0")}:${match[2]}`;
+}
+
+export function combineLocalDateTime(dateValue: string | null, timeValue: string | null): Date | null {
+  if (!dateValue || !timeValue) return null;
+  const date = parseDateInput(dateValue);
+  const time = parseTimeInput(timeValue);
+  if (!date || !time) return null;
+  const [year, month, day] = date.split("-").map(Number);
+  const [hour, minute] = time.split(":").map(Number);
+  return new Date(year, month - 1, day, hour, minute, 0, 0);
+}
+
+export function toLocalIso(dateValue: string, timeValue: string): string | null {
+  return combineLocalDateTime(dateValue, timeValue)?.toISOString() ?? null;
+}
+
+export function getOccurrenceAt(
+  item: Pick<TodoItem, "occurDate" | "occurTime" | "repeatDaily">,
+  now = new Date(),
+): Date | null {
+  if (item.repeatDaily && item.occurTime) {
+    const today = combineLocalDateTime(getLocalDateString(now), item.occurTime);
+    if (!today) return null;
+    return today.getTime() <= now.getTime() ? new Date(today.getTime() + DAY_MS) : today;
+  }
+  return combineLocalDateTime(item.occurDate, item.occurTime);
+}
+
+export function getColorStage(
+  item: Pick<TodoItem, "occurDate" | "occurTime" | "repeatDaily" | "status">,
+  now = new Date(),
+): ColorStage {
   if (item.status === "COMPLETED" || item.status === "DELETED") return "GRAY";
-  if (!item.occurAt) return "GREEN";
+  const occurrence = getOccurrenceAt(item, now);
+  if (!occurrence) return "GREEN";
 
-  const deltaMs = new Date(item.occurAt).getTime() - now.getTime();
-  const deltaHours = deltaMs / (1000 * 60 * 60);
-
+  const deltaHours = (occurrence.getTime() - now.getTime()) / (1000 * 60 * 60);
   if (deltaHours <= 0) return "GRAY";
   if (deltaHours <= 2) return "RED";
   if (deltaHours <= 24) return "YELLOW";
@@ -26,16 +92,33 @@ export function getDisplayProjection(mode: DisplayMode): DisplayProjection {
   };
 }
 
-export function formatOccurrence(occurAt: string | null): string {
-  if (!occurAt) return "未设时间";
-  const date = new Date(occurAt);
-  if (Number.isNaN(date.getTime())) return "时间待修正";
+export function formatOccurrence(
+  item: Pick<TodoItem, "occurDate" | "occurTime" | "repeatDaily">,
+  now = new Date(),
+): string {
+  if (item.repeatDaily && item.occurTime) return `每日 ${item.occurTime}`;
+  if (item.occurDate && item.occurTime) return `${item.occurDate.slice(5)} · ${item.occurTime}`;
+  if (item.occurDate) return `${item.occurDate.slice(5)} · 时刻待补`;
+  if (item.occurTime) return `时间 ${item.occurTime} · 日期待补`;
+  return "未设时间";
+}
+
+export function formatOccurrenceFromNow(
+  item: Pick<TodoItem, "occurDate" | "occurTime" | "repeatDaily">,
+  now = new Date(),
+): string {
+  const occurrence = getOccurrenceAt(item, now);
+  if (!occurrence) return formatOccurrence(item, now);
   return new Intl.DateTimeFormat("zh-CN", {
     month: "numeric",
     day: "numeric",
     hour: "2-digit",
     minute: "2-digit",
-  }).format(date);
+  }).format(occurrence);
+}
+
+export function isValidBadge(value: string): boolean {
+  return /^[\u3400-\u9fff]{1,2}$/.test(value.trim());
 }
 
 export function createId(): string {

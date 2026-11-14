@@ -1,16 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Pressable, Text, View } from "react-native";
 import { formatOccurrence, stageColors } from "@/lib/reminder/rules";
+import { getReminderSymbol } from "@/lib/reminder/symbols";
 import type { ColorStage, TodoItem } from "@/lib/reminder/types";
-
-const SYMBOLS: Record<string, string> = {
-  dot: "•",
-  wave: "⌁",
-  star: "✦",
-  moon: "☾",
-  home: "⌂",
-  flag: "⚑",
-};
 
 interface ReminderCardProps {
   item: TodoItem;
@@ -22,7 +14,7 @@ interface ReminderCardProps {
 
 export function ReminderCard({ item, stage, onComplete, onPress, onDelete }: ReminderCardProps) {
   const color = stageColors[stage];
-  const symbol = SYMBOLS[item.symbolId] ?? SYMBOLS.dot;
+  const symbol = item.symbolType === "textBadge" ? item.symbolValue : getReminderSymbol(item.symbolValue).label;
 
   return (
     <Pressable
@@ -43,21 +35,18 @@ export function ReminderCard({ item, stage, onComplete, onPress, onDelete }: Rem
       })}
     >
       <View className="flex-row items-start">
-        <View
-          className="mr-3 h-11 w-11 items-center justify-center rounded-2xl"
-          style={{ backgroundColor: color.soft }}
-        >
-          <Text className="text-2xl" style={{ color: color.solid }}>
+        <View className="mr-3 h-11 w-11 items-center justify-center rounded-2xl" style={{ backgroundColor: color.soft }}>
+          <Text
+            className={item.symbolType === "textBadge" ? "text-[16px] font-black" : "text-2xl"}
+            style={{ color: color.solid }}
+            numberOfLines={1}
+          >
             {symbol}
           </Text>
         </View>
         <View className="flex-1 pr-2">
           <View className="flex-row items-center">
-            <Text
-              className="flex-1 text-[16px] font-semibold leading-6"
-              style={{ color: "#17302D" }}
-              numberOfLines={2}
-            >
+            <Text className="flex-1 text-[16px] font-semibold leading-6" style={{ color: "#17302D" }} numberOfLines={2}>
               {item.text}
             </Text>
             {item.isUrgent ? (
@@ -70,8 +59,9 @@ export function ReminderCard({ item, stage, onComplete, onPress, onDelete }: Rem
           </View>
           <View className="mt-2 flex-row items-center">
             <View className="mr-2 h-2 w-2 rounded-full" style={{ backgroundColor: color.solid }} />
-            <Text className="text-[12px]" style={{ color: "#68766F" }}>
-              {formatOccurrence(item.occurAt)} · {color.label}
+            <Text className="flex-1 text-[12px]" style={{ color: "#68766F" }}>
+              {formatOccurrence(item)} · {color.label}
+              {item.repeatDaily ? " · 每日" : ""}
             </Text>
             {item.isImportant ? (
               <Text className="ml-2 text-[12px] font-semibold" style={{ color: "#B8862F" }}>
@@ -87,19 +77,20 @@ export function ReminderCard({ item, stage, onComplete, onPress, onDelete }: Rem
             hitSlop={10}
             style={({ pressed }) => ({
               opacity: pressed ? 0.55 : 1,
-              height: 28,
-              width: 28,
+              height: 30,
+              width: 30,
               alignItems: "center",
               justifyContent: "center",
-              borderRadius: 14,
+              borderRadius: 15,
               borderWidth: 1,
               borderColor: color.solid,
+              backgroundColor: "#FFFCF6",
             })}
           >
-            <Ionicons name="checkmark" size={16} color={color.solid} />
+            <Ionicons name="checkmark" size={17} color={color.solid} />
           </Pressable>
           <Pressable
-            accessibilityLabel="删除事项"
+            accessibilityLabel="打开事项更多操作"
             onPress={onDelete}
             hitSlop={10}
             style={({ pressed }) => ({ opacity: pressed ? 0.55 : 1, marginTop: 14 })}

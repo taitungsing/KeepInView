@@ -1,27 +1,89 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { DEFAULT_DISPLAY_SETTINGS } from "@/lib/reminder/backgrounds";
-import { createId } from "@/lib/reminder/rules";
-import type { DisplaySettings, TodoItem } from "@/lib/reminder/types";
+import {
+  createId,
+  getLocalDateString,
+  getOccurrenceAt,
+  parseDateInput,
+  parseTimeInput,
+} from "@/lib/reminder/rules";
+import { getReminderSymbol } from "@/lib/reminder/symbols";
+import type { DisplaySettings, SymbolType, TodoItem } from "@/lib/reminder/types";
 
-const ITEMS_KEY = "lockremind.todo-items.v1";
+const ITEMS_KEY = "lockremind.todo-items.v2";
 const SETTINGS_KEY = "lockremind.display-settings.v1";
 
 export interface NewTodoInput {
   text: string;
-  occurAt: string | null;
+  occurDate: string | null;
+  occurTime: string | null;
   isImportant: boolean;
   isUrgent: boolean;
-  symbolId: string;
+  symbolType: SymbolType;
+  symbolValue: string;
+  repeatDaily: boolean;
+}
+
+function dateAndTimeFromLegacy(occurAt: unknown): { occurDate: string | null; occurTime: string | null } {
+  if (typeof occurAt !== "string") return { occurDate: null, occurTime: null };
+  const date = new Date(occurAt);
+  if (Number.isNaN(date.getTime())) return { occurDate: null, occurTime: null };
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return {
+    occurDate: `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`,
+    occurTime: `${pad(date.getHours())}:${pad(date.getMinutes())}`,
+  };
+}
+
+function migrateItem(raw: unknown): TodoItem | null {
+  if (!raw || typeof raw !== "object") return null;
+  const value = raw as Record<string, unknown>;
+  const legacy = dateAndTimeFromLegacy(value.occurAt);
+  const occurDate = typeof value.occurDate === "string" ? parseDateInput(value.occurDate) : legacy.occurDate;
+  const occurTime = typeof value.occurTime === "string" ? parseTimeInput(value.occurTime) : legacy.occurTime;
+  const symbolId = typeof value.symbolId === "string" ? value.symbolId : "dot";
+  const symbolType = value.symbolType === "textBadge" ? "textBadge" : "emoji";
+  const symbolValue =
+    typeof value.symbolValue === "string"
+      ? value.symbolValue
+      : getReminderSymbol(symbolId).label;
+  const status = value.status === "COMPLETED" || value.status === "DELETED" ? value.status : "ACTIVE";
+  const createdAt = typeof value.createdAt === "string" ? value.createdAt : new Date().toISOString();
+  const updatedAt = typeof value.updatedAt === "string" ? value.updatedAt : createdAt;
+  return {
+    id: typeof value.id === "string" ? value.id : createId(),
+    text: typeof value.text === "string" ? value.text : "未命名提醒",
+    occurDate,
+    occurTime,
+    isImportant: value.isImportant === true,
+    isUrgent: value.isUrgent === true,
+    symbolType,
+    symbolValue,
+    repeatDaily: value.repeatDaily === true && Boolean(occurTime),
+    lastCompletedDate: typeof value.lastCompletedDate === "string" ? value.lastCompletedDate : null,
+    status,
+    createdAt,
+    updatedAt,
+    completedAt: typeof value.completedAt === "string" ? value.completedAt : null,
+  };
 }
 
 function sortItems(items: TodoItem[]): TodoItem[] {
   return [...items].sort((a, b) => {
-    if (!a.occurAt && !b.occurAt) return a.createdAt.localeCompare(b.createdAt);
-    if (!a.occurAt) return 1;
-    if (!b.occurAt) return -1;
-    return new Date(a.occurAt).getTime() - new Date(b.occurAt).getTime();
+    const aOccurrence = getOccurrenceAt(a)?.getTime() ?? Number.POSITIVE_INFINITY;
+    const bOccurrence = getOccurrenceAt(b)?.getTime() ?? Number.POSITIVE_INFINITY;
+    if (aOccurrence !== bOccurrence) return aOccurrence - bOccurrence;
+    return a.createdAt.localeCompare(b.createdAt);
   });
+}
+
+function isValidInput(input: Pick<NewTodoInput, "text" | "occurDate" | "occurTime" | "repeatDaily">): boolean {
+  if (!input.text.trim()) return false;
+  if (input.occurDate && !parseDateInput(input.occurDate)) return false;
+  if (input.occurTime && !parseTimeInput(input.occurTime)) return false;
+  if (input.repeatDaily && !input.occurTime) return false;
+  return true;
 }
 
 export function useReminderStore() {
@@ -46,11 +108,14 @@ export function useReminderStore() {
         AsyncStorage.getItem(ITEMS_KEY),
         AsyncStorage.getItem(SETTINGS_KEY),
       ]);
-      const nextItems = storedItems ? (JSON.parse(storedItems) as TodoItem[]) : [];
+      const parsedItems: unknown = storedItems ? JSON.parse(storedItems) : [];
+      const migratedItems = Array.isArray(parsedItems)
+        ? parsedItems.map(migrateItem).filter((item): item is TodoItem => Boolean(item))
+        : [];
       const nextSettings = storedSettings
         ? (JSON.parse(storedSettings) as DisplaySettings)
         : DEFAULT_DISPLAY_SETTINGS;
-      setItems(sortItems(Array.isArray(nextItems) ? nextItems : []));
+      setItems(sortItems(migratedItems));
       setSettings({ ...DEFAULT_DISPLAY_SETTINGS, ...nextSettings });
     } catch {
       setError("本机提醒数据暂时无法读取");
@@ -65,17 +130,20 @@ export function useReminderStore() {
 
   const addItem = useCallback(
     async (input: NewTodoInput) => {
-      const text = input.text.trim();
-      if (!text) return false;
+      const normalizedInput = {
+        ...input,
+        text: input.text.trim(),
+        occurDate: input.occurDate ? parseDateInput(input.occurDate) : null,
+        occurTime: input.occurTime ? parseTimeInput(input.occurTime) : null,
+        symbolValue: input.symbolValue.trim(),
+      };
+      if (!isValidInput(normalizedInput) || !normalizedInput.symbolValue) return false;
       const now = new Date().toISOString();
       const nextItem: TodoItem = {
         id: createId(),
-        text,
-        occurAt: input.occurAt,
-        isImportant: input.isImportant,
-        isUrgent: input.isUrgent,
-        symbolId: input.symbolId,
+        ...normalizedInput,
         status: "ACTIVE",
+        lastCompletedDate: null,
         createdAt: now,
         updatedAt: now,
         completedAt: null,
@@ -90,31 +158,82 @@ export function useReminderStore() {
 
   const updateItem = useCallback(
     async (id: string, patch: Partial<NewTodoInput>) => {
+      const current = items.find((item) => item.id === id);
+      if (!current) return false;
+      const merged = {
+        text: patch.text ?? current.text,
+        occurDate: patch.occurDate === undefined ? current.occurDate : patch.occurDate,
+        occurTime: patch.occurTime === undefined ? current.occurTime : patch.occurTime,
+        isImportant: patch.isImportant ?? current.isImportant,
+        isUrgent: patch.isUrgent ?? current.isUrgent,
+        symbolType: patch.symbolType ?? current.symbolType,
+        symbolValue: patch.symbolValue ?? current.symbolValue,
+        repeatDaily: patch.repeatDaily ?? current.repeatDaily,
+      };
+      const normalizedInput = {
+        ...merged,
+        text: merged.text.trim(),
+        occurDate: merged.occurDate ? parseDateInput(merged.occurDate) : null,
+        occurTime: merged.occurTime ? parseTimeInput(merged.occurTime) : null,
+        symbolValue: merged.symbolValue.trim(),
+      };
+      if (!isValidInput(normalizedInput) || !normalizedInput.symbolValue) return false;
       const nextItems = sortItems(
         items.map((item) =>
           item.id === id
-            ? { ...item, ...patch, updatedAt: new Date().toISOString() }
+            ? { ...item, ...normalizedInput, updatedAt: new Date().toISOString() }
             : item,
         ),
       );
       setItems(nextItems);
       await persistItems(nextItems);
+      return true;
     },
     [items, persistItems],
   );
 
   const toggleComplete = useCallback(
     async (id: string) => {
+      const today = getLocalDateString(new Date());
       const nextItems = items.map((item) => {
         if (item.id !== id) return item;
+        const now = new Date().toISOString();
+        if (item.repeatDaily) {
+          const undo = item.lastCompletedDate === today;
+          return {
+            ...item,
+            lastCompletedDate: undo ? null : today,
+            completedAt: undo ? null : now,
+            updatedAt: now,
+          };
+        }
         const completed = item.status !== "COMPLETED";
         return {
           ...item,
           status: completed ? "COMPLETED" : "ACTIVE",
-          completedAt: completed ? new Date().toISOString() : null,
-          updatedAt: new Date().toISOString(),
+          completedAt: completed ? now : null,
+          updatedAt: now,
         } as TodoItem;
       });
+      setItems(sortItems(nextItems));
+      await persistItems(nextItems);
+    },
+    [items, persistItems],
+  );
+
+  const restoreItem = useCallback(
+    async (id: string) => {
+      const nextItems = items.map((item) =>
+        item.id === id
+          ? {
+              ...item,
+              status: "ACTIVE" as const,
+              lastCompletedDate: null,
+              completedAt: null,
+              updatedAt: new Date().toISOString(),
+            }
+          : item,
+      );
       setItems(sortItems(nextItems));
       await persistItems(nextItems);
     },
@@ -143,10 +262,13 @@ export function useReminderStore() {
     [persistSettings, settings],
   );
 
-  const activeItems = useMemo(
-    () => items.filter((item) => item.status === "ACTIVE"),
-    [items],
-  );
+  const activeItems = useMemo(() => {
+    const today = getLocalDateString(new Date());
+    return items.filter(
+      (item) =>
+        item.status === "ACTIVE" && !(item.repeatDaily && item.lastCompletedDate === today),
+    );
+  }, [items]);
 
   return {
     items,
@@ -158,6 +280,7 @@ export function useReminderStore() {
     addItem,
     updateItem,
     toggleComplete,
+    restoreItem,
     deleteItem,
     updateSettings,
   };

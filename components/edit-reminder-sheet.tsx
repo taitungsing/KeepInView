@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { Ionicons } from "@expo/vector-icons";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   KeyboardAvoidingView,
   Modal,
@@ -9,41 +10,28 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { useSpeechRecognition } from "@/hooks/use-speech-recognition";
 import type { NewTodoInput } from "@/hooks/use-reminder-store";
-import type { TodoItem } from "@/lib/reminder/types";
+import { isValidBadge, parseDateInput, parseTimeInput } from "@/lib/reminder/rules";
+import { parseSpeechTranscript } from "@/lib/reminder/speech-parser";
+import { REMINDER_SYMBOLS, SYMBOL_CATEGORIES } from "@/lib/reminder/symbols";
+import type { SymbolType, TodoItem } from "@/lib/reminder/types";
 
-const SYMBOLS = [
-  { id: "dot", label: "•" },
-  { id: "wave", label: "⌁" },
-  { id: "star", label: "✦" },
-  { id: "moon", label: "☾" },
-  { id: "home", label: "⌂" },
-  { id: "flag", label: "⚑" },
-];
-
-function toInputTime(value: string | null): string {
-  if (!value) return "";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+function initialDate(item: TodoItem | null): string {
+  return item?.occurDate ?? "";
 }
 
-function parseInputTime(value: string): string | null | "invalid" {
-  const trimmed = value.trim();
-  if (!trimmed) return null;
-  const normalized = trimmed.replace(" ", "T");
-  const date = new Date(normalized.length === 16 ? `${normalized}:00` : normalized);
-  if (Number.isNaN(date.getTime())) return "invalid";
-  return date.toISOString();
+function initialTime(item: TodoItem | null): string {
+  return item?.occurTime ?? "";
 }
 
 interface EditReminderSheetProps {
   visible: boolean;
   item: TodoItem | null;
   defaultText?: string;
+  autoStartVoice?: boolean;
   onClose: () => void;
-  onSave: (input: NewTodoInput) => Promise<void>;
+  onSave: (input: NewTodoInput) => Promise<boolean>;
   onDelete?: () => Promise<void>;
 }
 
@@ -51,39 +39,105 @@ export function EditReminderSheet({
   visible,
   item,
   defaultText = "",
+  autoStartVoice = false,
   onClose,
   onSave,
   onDelete,
 }: EditReminderSheetProps) {
   const [text, setText] = useState(item?.text ?? defaultText);
-  const [time, setTime] = useState(toInputTime(item?.occurAt ?? null));
+  const [occurDate, setOccurDate] = useState(initialDate(item));
+  const [occurTime, setOccurTime] = useState(initialTime(item));
   const [isImportant, setIsImportant] = useState(item?.isImportant ?? false);
   const [isUrgent, setIsUrgent] = useState(item?.isUrgent ?? false);
-  const [symbolId, setSymbolId] = useState(item?.symbolId ?? "dot");
+  const [symbolType, setSymbolType] = useState<SymbolType>(item?.symbolType ?? "emoji");
+  const [symbolValue, setSymbolValue] = useState(item?.symbolValue ?? "•");
+  const [repeatDaily, setRepeatDaily] = useState(item?.repeatDaily ?? false);
+  const [category, setCategory] = useState<(typeof SYMBOL_CATEGORIES)[number]>("社交");
   const [error, setError] = useState<string | null>(null);
+  const applySpeechTranscript = useCallback((transcript: string) => {
+    const draft = parseSpeechTranscript(transcript, new Date());
+    setText(draft.parsedText || transcript);
+    if (draft.parsedDate) setOccurDate(draft.parsedDate);
+    if (draft.parsedTime) setOccurTime(draft.parsedTime);
+    setError(draft.parseWarnings[0] ?? null);
+  }, []);
+  const speech = useSpeechRecognition(applySpeechTranscript);
+  const startSpeech = speech.start;
+
+  useEffect(() => {
+    if (!visible || !autoStartVoice) return;
+    const timer = setTimeout(() => void startSpeech(), 180);
+    return () => clearTimeout(timer);
+  }, [autoStartVoice, startSpeech, visible]);
+
+  const visibleSymbols = useMemo(
+    () => REMINDER_SYMBOLS.filter((symbol) => symbol.category === category),
+    [category],
+  );
+
+  function closeSheet() {
+    speech.cancel();
+    onClose();
+  }
 
   async function handleSave() {
     if (!text.trim()) {
       setError("先写下这件事，再保存");
       return;
     }
-    const parsedTime = parseInputTime(time);
-    if (parsedTime === "invalid") {
-      setError("时间格式示例：2026-11-20 09:30；留空表示不设时间");
+    const normalizedDate = occurDate.trim() ? parseDateInput(occurDate) : null;
+    const normalizedTime = occurTime.trim() ? parseTimeInput(occurTime) : null;
+    if (occurDate.trim() && !normalizedDate) {
+      setError("日期格式示例：2026-11-20");
       return;
     }
-    await onSave({ text, occurAt: parsedTime, isImportant, isUrgent, symbolId });
-    onClose();
+    if (occurTime.trim() && !normalizedTime) {
+      setError("时刻格式示例：09:30");
+      return;
+    }
+    if (repeatDaily && !normalizedTime) {
+      setError("每日提醒需要先填写具体时刻");
+      return;
+    }
+    if (symbolType === "textBadge" && !isValidBadge(symbolValue)) {
+      setError("文字徽标请输入 1–2 个汉字");
+      return;
+    }
+    const saved = await onSave({
+      text,
+      occurDate: normalizedDate,
+      occurTime: normalizedTime,
+      isImportant,
+      isUrgent,
+      symbolType,
+      symbolValue: symbolValue.trim(),
+      repeatDaily,
+    });
+    if (!saved) {
+      setError("请检查文字、日期、时刻和每日开关");
+      return;
+    }
+    closeSheet();
+  }
+
+  function toggleRepeatDaily() {
+    if (!repeatDaily && !parseTimeInput(occurTime)) {
+      setError("每日提醒需要先填写具体时刻");
+      return;
+    }
+    setError(null);
+    setRepeatDaily((value) => !value);
   }
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={closeSheet}>
       <KeyboardAvoidingView
         className="flex-1 justify-end"
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior={Platform.OS === "web" ? undefined : "padding"}
+        keyboardVerticalOffset={Platform.OS === "ios" ? 10 : 0}
       >
-        <Pressable className="absolute inset-0 bg-black/30" onPress={onClose} />
-        <View className="max-h-[88%] rounded-t-[32px] bg-[#FFFCF6] px-5 pb-8 pt-4">
+        <Pressable className="absolute inset-0 bg-black/30" onPress={closeSheet} />
+        <View className="max-h-[92%] rounded-t-[32px] bg-[#FFFCF6] px-5 pb-8 pt-4">
           <View className="mb-5 items-center">
             <View className="h-1.5 w-12 rounded-full bg-[#D7D7CE]" />
           </View>
@@ -96,50 +150,152 @@ export function EditReminderSheet({
                 {item ? "调整这件事" : "留下一件要记得的事"}
               </Text>
             </View>
-            <Pressable onPress={onClose} hitSlop={12}>
+            <Pressable onPress={closeSheet} hitSlop={12} accessibilityLabel="关闭编辑">
               <Text className="text-2xl text-[#6F7C75]">×</Text>
             </Pressable>
           </View>
-          <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-            <TextInput
-              autoFocus={!item}
-              value={text}
-              onChangeText={setText}
-              placeholder="例如：给妈妈打电话"
-              placeholderTextColor="#A5AAA3"
-              multiline
-              className="min-h-[78px] rounded-2xl border border-[#E2DED2] bg-[#F6F2E9] px-4 py-3 text-[17px] leading-6 text-[#17302D]"
-            />
-            <Text className="mb-2 mt-5 text-[12px] font-semibold text-[#6F7C75]">发生时间</Text>
-            <TextInput
-              value={time}
-              onChangeText={setTime}
-              placeholder="2026-11-20 09:30（可留空）"
-              placeholderTextColor="#A5AAA3"
-              className="rounded-2xl border border-[#E2DED2] bg-[#F6F2E9] px-4 py-3 text-[15px] text-[#17302D]"
-            />
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{ paddingBottom: 22 }}
+          >
+            <View className="flex-row items-start gap-2">
+              <TextInput
+                autoFocus={!item}
+                value={text}
+                onChangeText={setText}
+                placeholder="例如：提醒我关灯"
+                placeholderTextColor="#A5AAA3"
+                multiline
+                className="min-h-[78px] flex-1 rounded-2xl border border-[#E2DED2] bg-[#F6F2E9] px-4 py-3 text-[17px] leading-6 text-[#17302D]"
+              />
+              <Pressable
+                onPress={() => (speech.isListening ? speech.stop() : void speech.start())}
+                accessibilityLabel={speech.isListening ? "停止语音输入" : "开始语音输入"}
+                style={({ pressed }) => ({
+                  opacity: pressed ? 0.72 : 1,
+                  height: 48,
+                  width: 48,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  borderRadius: 17,
+                  backgroundColor: speech.isListening ? "#F8E4DF" : "#DDE9E0",
+                })}
+              >
+                <Ionicons name={speech.isListening ? "stop" : "mic"} size={21} color={speech.isListening ? "#C96857" : "#17302D"} />
+              </Pressable>
+            </View>
+            <Text className="mt-2 text-[11px] text-[#89938C]">
+              {speech.isListening ? "正在听，请说出日期、时刻和事项…" : "语音结果会先填入编辑区，你可以修改后再保存"}
+            </Text>
+            {speech.error ? <Text className="mt-2 text-[12px] text-[#C96857]">{speech.error}</Text> : null}
+
+            <View className="mt-5 flex-row gap-2">
+              <View className="flex-1">
+                <Text className="mb-2 text-[12px] font-semibold text-[#6F7C75]">发生日期</Text>
+                <TextInput
+                  value={occurDate}
+                  onChangeText={setOccurDate}
+                  placeholder="2026-11-20"
+                  placeholderTextColor="#A5AAA3"
+                  keyboardType="numbers-and-punctuation"
+                  className="rounded-2xl border border-[#E2DED2] bg-[#F6F2E9] px-3 py-3 text-[14px] text-[#17302D]"
+                />
+              </View>
+              <View className="flex-1">
+                <Text className="mb-2 text-[12px] font-semibold text-[#6F7C75]">发生时刻</Text>
+                <TextInput
+                  value={occurTime}
+                  onChangeText={setOccurTime}
+                  placeholder="09:30"
+                  placeholderTextColor="#A5AAA3"
+                  keyboardType="numbers-and-punctuation"
+                  className="rounded-2xl border border-[#E2DED2] bg-[#F6F2E9] px-3 py-3 text-[14px] text-[#17302D]"
+                />
+              </View>
+            </View>
+            <Text className="mt-2 text-[11px] text-[#89938C]">只有日期或只有时刻时，不会形成完整的定时提醒；留空表示不设时间。</Text>
+
+            <Pressable
+              onPress={toggleRepeatDaily}
+              className={`mt-4 flex-row items-center justify-between rounded-2xl border px-4 py-3 ${repeatDaily ? "border-[#6FA77A] bg-[#E5F0E5]" : "border-[#E2DED2] bg-[#F6F2E9]"}`}
+            >
+              <View>
+                <Text className="text-[13px] font-bold text-[#17302D]">每日重复</Text>
+                <Text className="mt-1 text-[11px] text-[#758078]">每天在相同时刻继续提醒</Text>
+              </View>
+              <View className={`h-7 w-12 justify-center rounded-full px-1 ${repeatDaily ? "items-end bg-[#6FA77A]" : "items-start bg-[#C9CEC6]"}`}>
+                <View className="h-5 w-5 rounded-full bg-[#FFFCF6]" />
+              </View>
+            </Pressable>
+
             <Text className="mb-2 mt-5 text-[12px] font-semibold text-[#6F7C75]">代表符号</Text>
-            <View className="flex-row flex-wrap gap-2">
-              {SYMBOLS.map((symbol) => (
+            <View className="mb-3 flex-row flex-wrap gap-2">
+              {SYMBOL_CATEGORIES.map((itemCategory) => (
                 <Pressable
-                  key={symbol.id}
-                  onPress={() => setSymbolId(symbol.id)}
+                  key={itemCategory}
+                  onPress={() => setCategory(itemCategory)}
                   style={({ pressed }) => ({
-                    opacity: pressed ? 0.7 : 1,
-                    width: 46,
-                    height: 42,
-                    alignItems: "center",
-                    justifyContent: "center",
-                    borderRadius: 16,
-                    borderWidth: 1,
-                    borderColor: symbolId === symbol.id ? "#17302D" : "#E2DED2",
-                    backgroundColor: symbolId === symbol.id ? "#DDE9E0" : "#F6F2E9",
+                    opacity: pressed ? 0.68 : 1,
+                    borderRadius: 13,
+                    paddingHorizontal: 10,
+                    paddingVertical: 7,
+                    backgroundColor: category === itemCategory ? "#17302D" : "#F0EEE6",
                   })}
                 >
-                  <Text className="text-2xl text-[#17302D]">{symbol.label}</Text>
+                  <Text className="text-[11px] font-bold" style={{ color: category === itemCategory ? "#FFF9EA" : "#758078" }}>
+                    {itemCategory}
+                  </Text>
                 </Pressable>
               ))}
             </View>
+            <View className="flex-row flex-wrap gap-2">
+              {visibleSymbols.map((symbol) => {
+                const selected = symbolType === "emoji" && symbolValue === symbol.label;
+                return (
+                  <Pressable
+                    key={symbol.id}
+                    onPress={() => {
+                      setSymbolType("emoji");
+                      setSymbolValue(symbol.label);
+                    }}
+                    accessibilityLabel={`选择${symbol.hint}符号`}
+                    style={({ pressed }) => ({
+                      opacity: pressed ? 0.7 : 1,
+                      width: 58,
+                      minHeight: 54,
+                      alignItems: "center",
+                      justifyContent: "center",
+                      borderRadius: 16,
+                      borderWidth: 1,
+                      borderColor: selected ? "#17302D" : "#E2DED2",
+                      backgroundColor: selected ? "#DDE9E0" : "#F6F2E9",
+                    })}
+                  >
+                    <Text className="text-2xl">{symbol.label}</Text>
+                    <Text className="mt-0.5 text-[9px] text-[#758078]">{symbol.hint}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <View className="mt-3 flex-row items-center gap-2">
+              <Pressable
+                onPress={() => setSymbolType("textBadge")}
+                className={`h-12 w-12 items-center justify-center rounded-2xl border ${symbolType === "textBadge" ? "border-[#17302D] bg-[#DDE9E0]" : "border-[#E2DED2] bg-[#F6F2E9]"}`}
+              >
+                <Text className="text-[17px] font-black text-[#17302D]">关</Text>
+              </Pressable>
+              <TextInput
+                value={symbolType === "textBadge" ? symbolValue : ""}
+                onFocus={() => setSymbolType("textBadge")}
+                onChangeText={(value) => setSymbolValue(value.slice(0, 2))}
+                placeholder="没有合适 Emoji？输入 1–2 个汉字，例如“关”"
+                placeholderTextColor="#A5AAA3"
+                maxLength={2}
+                className="flex-1 rounded-2xl border border-[#E2DED2] bg-[#F6F2E9] px-3 py-3 text-[14px] text-[#17302D]"
+              />
+            </View>
+
             <View className="mt-5 flex-row gap-2">
               <Pressable
                 onPress={() => setIsImportant((value) => !value)}
@@ -154,9 +310,9 @@ export function EditReminderSheet({
                 <Text className="text-center text-[13px] font-semibold text-[#81564D]">{isUrgent ? "! 已标紧急" : "! 标记紧急"}</Text>
               </Pressable>
             </View>
-            {error ? <Text className="mt-3 text-[12px] text-[#C96857]">{error}</Text> : null}
+            {error ? <Text className="mt-3 text-[12px] leading-5 text-[#C96857]">{error}</Text> : null}
             <Pressable
-              onPress={handleSave}
+              onPress={() => void handleSave()}
               style={({ pressed }) => ({
                 opacity: pressed ? 0.85 : 1,
                 marginTop: 20,

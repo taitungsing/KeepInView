@@ -27,9 +27,7 @@ const MODES: { id: DisplayMode; label: string; short: string }[] = [
 ];
 
 const formatToday = () =>
-  new Intl.DateTimeFormat("zh-CN", { month: "long", day: "numeric", weekday: "short" }).format(
-    new Date(),
-  );
+  new Intl.DateTimeFormat("zh-CN", { month: "long", day: "numeric", weekday: "short" }).format(new Date());
 
 export default function HomeScreen() {
   return <ReminderHome />;
@@ -39,9 +37,13 @@ function ReminderHome() {
   const store = useReminderStore();
   const [now, setNow] = useState(() => new Date());
   const [editorVisible, setEditorVisible] = useState(false);
+  const [editorSession, setEditorSession] = useState(0);
   const [editingItem, setEditingItem] = useState<TodoItem | null>(null);
+  const [editorDefaultText, setEditorDefaultText] = useState("");
+  const [editorAutoStartVoice, setEditorAutoStartVoice] = useState(false);
   const [quickText, setQuickText] = useState("");
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [undoTarget, setUndoTarget] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<TodoItem | null>(null);
 
   useEffect(() => {
@@ -67,10 +69,13 @@ function ReminderHome() {
   async function saveQuickText() {
     const saved = await store.addItem({
       text: quickText,
-      occurAt: null,
+      occurDate: null,
+      occurTime: null,
       isImportant: false,
       isUrgent: false,
-      symbolId: "dot",
+      symbolType: "emoji",
+      symbolValue: "•",
+      repeatDaily: false,
     });
     if (!saved) {
       setFeedback("先写下一件要记得的事");
@@ -80,24 +85,44 @@ function ReminderHome() {
     setFeedback("已留在列表里");
   }
 
-  function openNewItem() {
+  function openNewItem(defaultText = "", autoStartVoice = false) {
     setEditingItem(null);
+    setEditorDefaultText(defaultText);
+    setEditorAutoStartVoice(autoStartVoice);
+    setEditorSession((value) => value + 1);
     setEditorVisible(true);
   }
 
   function openEditItem(item: TodoItem) {
     setEditingItem(item);
+    setEditorDefaultText("");
+    setEditorAutoStartVoice(false);
+    setEditorSession((value) => value + 1);
     setEditorVisible(true);
   }
 
   async function saveEditor(input: Parameters<typeof store.addItem>[0]) {
     if (editingItem) {
-      await store.updateItem(editingItem.id, input);
-      setFeedback("提醒已更新");
-    } else {
-      await store.addItem(input);
-      setFeedback("已加入提醒");
+      const saved = await store.updateItem(editingItem.id, input);
+      if (saved) setFeedback("提醒已更新");
+      return saved;
     }
+    const saved = await store.addItem(input);
+    if (saved) setFeedback("已加入提醒");
+    return saved;
+  }
+
+  async function completeItem(item: TodoItem) {
+    await store.toggleComplete(item.id);
+    setUndoTarget(item.id);
+    setFeedback(item.repeatDaily ? "今天的每日提醒已完成" : "提醒已完成");
+  }
+
+  async function undoComplete() {
+    if (!undoTarget) return;
+    await store.restoreItem(undoTarget);
+    setUndoTarget(null);
+    setFeedback("已撤销完成");
   }
 
   async function confirmDelete() {
@@ -122,9 +147,13 @@ function ReminderHome() {
 
   return (
     <ScreenContainer containerClassName="bg-[#F4F1EA]" edges={["top", "left", "right", "bottom"]}>
-      <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <KeyboardAvoidingView
+        className="flex-1"
+        behavior={Platform.OS === "web" ? undefined : "padding"}
+        keyboardVerticalOffset={Platform.OS === "ios" ? 8 : 0}
+      >
         <ScrollView
-          contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 148 }}
+          contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 172 }}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
@@ -139,8 +168,8 @@ function ReminderHome() {
               </View>
             </View>
             <Pressable
-              accessibilityLabel="打开语音识别说明"
-              onPress={() => setFeedback("在线语音识别将在下一切片接入；现在可以先用文字记录。")}
+              accessibilityLabel="开始语音输入"
+              onPress={() => openNewItem(quickText, true)}
               hitSlop={12}
               style={({ pressed }) => ({
                 opacity: pressed ? 0.55 : 1,
@@ -186,7 +215,7 @@ function ReminderHome() {
 
           <View className="mt-7 flex-row items-center justify-between">
             <Text className="text-[18px] font-bold text-[#17302D]">当前提醒</Text>
-            <Pressable onPress={openNewItem} hitSlop={10} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
+            <Pressable onPress={() => openNewItem()} hitSlop={10} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
               <Text className="text-[13px] font-bold text-[#567A63]">+ 新建</Text>
             </Pressable>
           </View>
@@ -207,7 +236,7 @@ function ReminderHome() {
                   key={item.id}
                   item={item}
                   stage={getColorStage(item, now)}
-                  onComplete={() => void store.toggleComplete(item.id)}
+                  onComplete={() => void completeItem(item)}
                   onPress={() => openEditItem(item)}
                   onDelete={() => setDeleteTarget(item)}
                 />
@@ -220,7 +249,7 @@ function ReminderHome() {
                   写下一个即将发生的动作，或者先用符号把它留在锁屏上。
                 </Text>
                 <Pressable
-                  onPress={openNewItem}
+                  onPress={() => openNewItem()}
                   style={({ pressed }) => ({
                     opacity: pressed ? 0.8 : 1,
                     alignSelf: "flex-start",
@@ -298,7 +327,7 @@ function ReminderHome() {
                       backgroundColor: background.fallbackColor,
                     })}
                   >
-                    <Image source={{ uri: background.uri }} resizeMode="cover" style={{ flex: 1, opacity: 0.9 }} />
+                    <Image source={background.source} resizeMode="cover" style={{ flex: 1, opacity: 0.9 }} />
                     <View className="absolute inset-x-0 bottom-0 bg-black/20 px-2 py-1.5">
                       <Text className="text-[11px] font-bold text-white">{background.name}</Text>
                     </View>
@@ -326,8 +355,11 @@ function ReminderHome() {
               className="min-h-[42px] flex-1 px-2 text-[15px] text-[#17302D]"
             />
             <Pressable
-              onPress={() => setFeedback("在线语音识别将在下一切片接入；现在可以先用文字记录。")}
-              accessibilityLabel="语音输入"
+              onPress={() => {
+                openNewItem(quickText, true);
+                setQuickText("");
+              }}
+              accessibilityLabel="用语音填写提醒"
               hitSlop={8}
               style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1, padding: 8 })}
             >
@@ -355,9 +387,11 @@ function ReminderHome() {
       </KeyboardAvoidingView>
 
       <EditReminderSheet
-        key={editingItem?.id ?? "new-reminder"}
+        key={`${editingItem?.id ?? "new-reminder"}-${editorSession}`}
         visible={editorVisible}
         item={editingItem}
+        defaultText={editorDefaultText}
+        autoStartVoice={editorAutoStartVoice}
         onClose={() => setEditorVisible(false)}
         onSave={saveEditor}
         onDelete={
@@ -392,7 +426,12 @@ function ReminderHome() {
           <View className="w-full rounded-[24px] bg-[#FFFCF6] p-5">
             <Text className="text-[17px] font-bold text-[#17302D]">提醒</Text>
             <Text className="mt-2 text-[13px] leading-5 text-[#758078]">{feedback}</Text>
-            <Pressable onPress={() => setFeedback(null)} className="mt-5 rounded-2xl bg-[#17302D] py-3">
+            {undoTarget ? (
+              <Pressable onPress={() => void undoComplete()} className="mt-5 rounded-2xl bg-[#DDE9E0] py-3">
+                <Text className="text-center text-[13px] font-bold text-[#17302D]">撤销完成</Text>
+              </Pressable>
+            ) : null}
+            <Pressable onPress={() => { setFeedback(null); setUndoTarget(null); }} className="mt-3 rounded-2xl bg-[#17302D] py-3">
               <Text className="text-center text-[13px] font-bold text-[#FFF9EA]">知道了</Text>
             </Pressable>
           </View>

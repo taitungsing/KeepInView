@@ -1,10 +1,10 @@
-import type { ReminderBackground } from "./types";
+import type { DisplaySettings, ReminderBackground } from "./types";
 
 export const BACKGROUNDS: ReminderBackground[] = [
   {
     id: "mist-lines",
     name: "雾线",
-    uri: "/manus-storage/async-images/fCEsNeFcXy1HO2KSkASCRd/image-2.webp",
+    source: { uri: "/manus-storage/async-images/fCEsNeFcXy1HO2KSkASCRd/image-2.webp" },
     fallbackColor: "#E8E4D9",
     inkColor: "#17302D",
     accentColor: "#6FA77A",
@@ -12,7 +12,7 @@ export const BACKGROUNDS: ReminderBackground[] = [
   {
     id: "night-orbit",
     name: "夜航",
-    uri: "/manus-storage/async-images/fCEsNeFcXy1HO2KSkASCRd/image-3.webp",
+    source: { uri: "/manus-storage/async-images/fCEsNeFcXy1HO2KSkASCRd/image-3.webp" },
     fallbackColor: "#203432",
     inkColor: "#FFF9EA",
     accentColor: "#D7AA53",
@@ -20,15 +20,23 @@ export const BACKGROUNDS: ReminderBackground[] = [
   {
     id: "paper-garden",
     name: "纸园",
-    uri: "/manus-storage/async-images/fCEsNeFcXy1HO2KSkASCRd/image-4.webp",
+    source: { uri: "/manus-storage/async-images/fCEsNeFcXy1HO2KSkASCRd/image-4.webp" },
     fallbackColor: "#EDE1CF",
     inkColor: "#263A35",
     accentColor: "#B86F55",
   },
+  {
+    id: "paper-contours",
+    name: "纸纹",
+    source: require("../../assets/images/background-paper.png"),
+    fallbackColor: "#E7EFE8",
+    inkColor: "#17302D",
+    accentColor: "#789B86",
+  },
 ];
 
-export const DEFAULT_DISPLAY_SETTINGS = {
-  displayMode: "TEXT_SYMBOL" as const,
+export const DEFAULT_DISPLAY_SETTINGS: DisplaySettings = {
+  displayMode: "TEXT_SYMBOL",
   backgroundId: BACKGROUNDS[0].id,
 };
 
