@@ -1,7 +1,7 @@
 # CHANGE-006：iOS 锁屏图片、WidgetKit 共享投影与通知降级
 
 - 基线：`SPEC-lockscreen-reminder-wallpaper v0.4`
-- 状态：共享代码切片已完成；真实 iOS 设备验收 `NOT_TESTED`
+- 状态：已完成，Cloud checkpoint `e479857`；真实 iOS 设备验收 `NOT_TESTED`
 - 目标关联：iOS 锁屏图片降级、锁屏小组件共享投影、通知主路径
 - 官方能力依据：Apple WidgetKit Lock Screen、UserNotifications、Live Activities 设计边界
 

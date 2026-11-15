@@ -64,7 +64,7 @@ Expo Web/Cloud Preview 不能证明麦克风、系统通知、震动、Android W
 
 ## CHANGE-006：iOS 锁屏图片、WidgetKit 共享投影与通知降级
 
-**状态：共享代码切片已完成，待 checkpoint；真实 iOS 设备验收未开始**
+**状态：已完成，Cloud checkpoint `e479857`；真实 iOS 设备验收未开始**
 
 - [x] iOS 原生 Module 源码接收当前隐私投影，过滤已完成事项，生成高反差锁屏 PNG，并尝试保存到照片。
 - [x] iOS 页面提供“生成 iOS 锁屏图并查看设置引导”入口，明确说明需要用户在照片/系统锁屏编辑器中手动设置。
