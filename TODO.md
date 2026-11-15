@@ -29,7 +29,7 @@ Expo Web/Cloud Preview 不能证明麦克风、系统通知、震动、Android W
 - [x] CHANGE-003：在线语音识别及权限、网络、无匹配失败路径已并入 CHANGE-002；真实 Android/iOS 权限弹窗仍未在设备上回归。
 - [x] CHANGE-004：本地通知、声音/震动设置和阈值重建；真实设备通知展示仍未测。
 - [x] CHANGE-005：Android 壁纸与锁屏通知/组件适配；Cloud Web/Expo Go 不替代真实 Android 验收。
-- [ ] CHANGE-006：iOS WidgetKit、通知和手动设置图片引导。
+- [ ] CHANGE-006：iOS WidgetKit、通知和手动设置图片引导；共享投影源码已实现，原生设备验收未测。
 - [ ] CHANGE-007：自定义图片、裁切、安全区和对比度保护。
 - [ ] CHANGE-008：跨平台原生构建、隐私说明、可访问性和回归验收。
 
@@ -61,6 +61,20 @@ Expo Web/Cloud Preview 不能证明麦克风、系统通知、震动、Android W
 ### CHANGE-005 实际验收证据
 
 `pnpm check` 通过；目标文件 lint 通过；`pnpm test` 通过（42 项通过，1 项既有认证测试跳过）；Expo Web 导出成功并生成 `index.html`；Metro 返回 HTTP 200，API 服务正常监听；`android/` 目录不存在，CNG 边界保持。新增 `android-wallpaper.test.ts` 覆盖完成事项过滤及 TEXT/SYMBOL 隐私投影。
+
+## CHANGE-006：iOS 锁屏图片、WidgetKit 共享投影与通知降级
+
+**状态：共享代码切片已完成，待 checkpoint；真实 iOS 设备验收未开始**
+
+- [x] iOS 原生 Module 源码接收当前隐私投影，过滤已完成事项，生成高反差锁屏 PNG，并尝试保存到照片。
+- [x] iOS 页面提供“生成 iOS 锁屏图并查看设置引导”入口，明确说明需要用户在照片/系统锁屏编辑器中手动设置。
+- [x] WidgetKit Swift 源码骨架使用 TEXT、SYMBOL、TEXT_SYMBOL 同一投影规则；不把完成事项或隐藏字段写入投影。
+- [x] CHANGE-004 本机通知继续作为准确时间提醒主路径；本阶段不把长期待办清单冒充 Live Activity。
+- [x] `pnpm check`、目标文件 lint、`pnpm test`、Expo Web 导出和 Expo 公共配置解析通过。
+
+### CHANGE-006 未测项
+
+真实 iOS development build、Swift 编译、照片权限弹窗、照片写入结果、WidgetKit extension target/App Group/签名、锁屏小组件添加和实际显示均为 `NOT_TESTED`。Cloud Web/Expo Go 不替代这些验收。
 
 ## CHANGE-002 / v0.4：语音解析、重复事项与单手编辑体验
 

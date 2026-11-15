@@ -72,7 +72,9 @@ const config: ExpoConfig = {
     supportsTablet: true,
     bundleIdentifier: env.iosBundleId,
     "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSPhotoLibraryAddUsageDescription": "允许将生成的提醒锁屏图片保存到照片，以便你手动设置锁定屏幕。",
+        "NSPhotoLibraryUsageDescription": "允许从照片选择背景并保存提醒锁屏图片。"
       }
   },
   android: {

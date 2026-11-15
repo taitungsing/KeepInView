@@ -19,6 +19,7 @@ import { ScreenContainer } from "@/components/screen-container";
 import { useReminderStore } from "@/hooks/use-reminder-store";
 import { BACKGROUNDS, getBackground } from "@/lib/reminder/backgrounds";
 import { applyAndroidLockScreen } from "@/lib/reminder/android-wallpaper";
+import { prepareIosLockScreen } from "@/lib/reminder/ios-lock-screen";
 import { getColorStage, stageColors } from "@/lib/reminder/rules";
 import type { DisplayMode, TodoItem } from "@/lib/reminder/types";
 
@@ -48,6 +49,9 @@ function ReminderHome() {
   const [undoTarget, setUndoTarget] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<TodoItem | null>(null);
   const [wallpaperBusy, setWallpaperBusy] = useState(false);
+  const [iosBusy, setIosBusy] = useState(false);
+  const [iosGuideVisible, setIosGuideVisible] = useState(false);
+  const [iosGuideMessage, setIosGuideMessage] = useState("先生成一张适合锁屏的提醒图片。");
 
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 60_000);
@@ -140,6 +144,14 @@ function ReminderHome() {
     const result = await applyAndroidLockScreen(store.activeItems, store.settings);
     setWallpaperBusy(false);
     setFeedback(result.message);
+  }
+
+  async function prepareIosWallpaper() {
+    setIosGuideVisible(true);
+    setIosBusy(true);
+    const result = await prepareIosLockScreen(store.activeItems, store.settings);
+    setIosGuideMessage(result.message);
+    setIosBusy(false);
   }
 
   if (!store.hydrated) {
@@ -237,6 +249,24 @@ function ReminderHome() {
             >
               <Text className="text-[13px] font-bold text-[#17302D]">
                 {wallpaperBusy ? "正在应用…" : "一键应用到 Android 锁屏"}
+              </Text>
+            </Pressable>
+            <Pressable
+              onPress={() => void prepareIosWallpaper()}
+              disabled={iosBusy}
+              style={({ pressed }) => ({
+                opacity: iosBusy ? 0.55 : pressed ? 0.75 : 1,
+                marginTop: 9,
+                borderRadius: 17,
+                borderWidth: 1,
+                borderColor: "#D9B98B",
+                backgroundColor: "#FFF7DF",
+                paddingVertical: 12,
+                alignItems: "center",
+              })}
+            >
+              <Text className="text-[13px] font-bold text-[#806B38]">
+                {iosBusy ? "正在生成 iOS 锁屏图…" : "生成 iOS 锁屏图并查看设置引导"}
               </Text>
             </Pressable>
           </View>
@@ -506,6 +536,35 @@ function ReminderHome() {
             </Pressable>
           </View>
         </Pressable>
+      </Modal>
+
+      <Modal visible={iosGuideVisible} transparent animationType="slide" onRequestClose={() => setIosGuideVisible(false)}>
+        <View className="flex-1 justify-end bg-black/35">
+          <View className="rounded-t-[28px] bg-[#FFFCF6] px-5 pb-8 pt-5">
+            <View className="flex-row items-center justify-between">
+              <View>
+                <Text className="text-[19px] font-bold text-[#17302D]">iOS 锁屏设置</Text>
+                <Text className="mt-1 text-[12px] text-[#7E8981]">图片和文字按照当前隐私模式生成</Text>
+              </View>
+              <Pressable onPress={() => setIosGuideVisible(false)} hitSlop={10}>
+                <Ionicons name="close" size={22} color="#6F7C75" />
+              </Pressable>
+            </View>
+            <View className="mt-4 rounded-2xl bg-[#E8F0E8] p-4">
+              <Text className="text-[13px] leading-5 text-[#31533B]">{iosGuideMessage}</Text>
+            </View>
+            <View className="mt-5 gap-3">
+              <Text className="text-[13px] font-semibold text-[#17302D]">手动设置步骤</Text>
+              <Text className="text-[13px] leading-5 text-[#53615A]">1. 在照片 App 中打开刚生成的锁屏图片。</Text>
+              <Text className="text-[13px] leading-5 text-[#53615A]">2. 点击分享或“用作墙纸”，选择锁定屏幕。</Text>
+              <Text className="text-[13px] leading-5 text-[#53615A]">3. 返回本 App，可继续用通知提醒具体时间。</Text>
+            </View>
+            <Text className="mt-5 text-[11px] leading-4 text-[#8B958F]">WidgetKit 锁屏小组件需要用户在系统锁屏编辑器中手动添加；系统权限、裁切和显示内容由 iOS 控制。</Text>
+            <Pressable onPress={() => setIosGuideVisible(false)} className="mt-5 rounded-2xl bg-[#17302D] py-3">
+              <Text className="text-center text-[13px] font-bold text-[#FFF9EA]">知道了</Text>
+            </Pressable>
+          </View>
+        </View>
       </Modal>
     </ScreenContainer>
   );

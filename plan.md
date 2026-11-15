@@ -6,13 +6,13 @@
 - 实现环境：Manus Cloud Mobile
 - 技术栈：Expo Router + React Native + TypeScript + NativeWind；后续按需接入 Android/iOS 原生适配
 - 数据边界：事项、设置和本地资源优先存储在设备端；不创建 App 自有账号、不做事项云同步、不上传自定义图片；托管 starter 的服务层只保留模板能力，不作为产品事项数据源
-- 当前切片：`CHANGE-005`
+- 当前切片：`CHANGE-006`
 
 ## 产品范围保留
 
 事项文字、发生时间（可为空）、重要/紧急属性、代表符号、完成/删除；底部文字输入和在线语音识别入口；内置淡雅抽象简笔画背景和自定义图片；全局隐私显示模式；绿色/黄色/红色/灰色时间阶段；本地声音/震动提醒；Android 锁屏壁纸与通知/组件适配；iOS 锁屏图片导出、WidgetKit 和通知降级路径。
 
-CHANGE-004 已实现本机通知的共享调度层、通知正文隐私投影、声音/震动设置和事项变更后的排程重建。CHANGE-005 增加 Android CNG 本地模块源码、WallpaperManager 锁屏适配器、AppWidget receiver/provider 和一键入口；真实 Android 权限弹窗、壁纸结果、锁屏小组件和系统后台行为仍只标记为设备未测。
+CHANGE-004 已实现本机通知的共享调度层、通知正文隐私投影、声音/震动设置和事项变更后的排程重建。CHANGE-005 增加 Android CNG 本地模块源码、WallpaperManager 锁屏适配器、AppWidget receiver/provider 和一键入口。CHANGE-006 增加 iOS 锁屏图片生成/照片保存源码、WidgetKit 投影骨架和手动设置引导；真实 iOS 权限、WidgetKit target、App Group、签名与锁屏显示仍只标记为设备未测。
 
 ## 实现架构
 
@@ -21,9 +21,11 @@ CHANGE-004 已实现本机通知的共享调度层、通知正文隐私投影、
 - `lib/reminder/`：纯函数领域逻辑：事项类型、颜色阶段计算、显示模式投影、内置背景定义。
 - `lib/reminder/android-wallpaper.ts`：Android 原生模块边界；把活动事项转换为当前隐私模式下的文字、符号、时间和颜色投影，并处理 Web/Expo Go 缺失原生模块的降级状态。
 - `modules/lockremind-android/`：CNG 本地 Expo Module；Android Canvas 生成锁屏 PNG，调用 `WallpaperManager.FLAG_LOCK`，并刷新轻量 AppWidget。生成的 `android/` 目录不提交。
+- `lib/reminder/ios-lock-screen.ts`：iOS 原生边界；复用活动事项过滤、时间颜色和隐私模式投影，并在 Web/Android/Expo Go 缺少模块时返回降级状态。
+- `modules/lockremind-ios/`：CNG 本地 Expo Module；Swift/UIKit 生成高反差锁屏图并尝试保存照片，另附 WidgetKit Swift 源码骨架。WidgetKit extension target 与 App Group 需要后续 iOS development build 配置。
 - `hooks/`：本机事项存储 hook，使用 `@react-native-async-storage/async-storage`，统一加载、保存、恢复和错误状态。
 - `assets/`：启动图标和后续内置壁纸资源；当前切片的抽象背景用共享组件绘制，避免引入未验证的图像依赖。
-- `app.config.ts`：保留 starter 生成的 appSlug、scheme、Android/iOS 标识，并声明 `SET_WALLPAPER`；原生实现通过本地 Expo Module 进入 development build。
+- `app.config.ts`：保留 starter 生成的 appSlug、scheme、Android/iOS 标识，声明 `SET_WALLPAPER` 和 iOS 照片权限；原生实现通过本地 Expo Module 进入 development build。
 
 ## 设计方案
 
