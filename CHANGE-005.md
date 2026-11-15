@@ -1,7 +1,7 @@
 # CHANGE-005：Android 壁纸与锁屏通知/组件适配
 
 - 基线：`SPEC-lockscreen-reminder-wallpaper v0.4`
-- 状态：已完成源码切片；真实 Android 设备验收 `NOT_TESTED`
+- 状态：已完成，Cloud checkpoint `1340ce2`；真实 Android 设备验收 `NOT_TESTED`
 - 目标关联：Android 锁屏壁纸、通知隐私展示、锁屏小组件降级路径
 - 官方能力依据：`WallpaperManager.FLAG_LOCK`、Android AppWidget provider、Expo development build/custom native code
 

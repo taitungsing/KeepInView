@@ -50,7 +50,7 @@ Expo Web/Cloud Preview 不能证明麦克风、系统通知、震动、Android W
 
 ## CHANGE-005：Android 壁纸与锁屏通知/组件适配
 
-**状态：已完成源码切片；Cloud checkpoint 前，原生设备验收未开始**
+**状态：已完成，Cloud checkpoint `1340ce2`；原生设备验收未开始**
 
 - [x] Android 原生适配器接收当前隐私投影，使用 `WallpaperManager.FLAG_LOCK` 生成并设置锁屏图片；权限拒绝或写入失败返回可读状态。源码已实现，真实执行 `NOT_TESTED`。
 - [x] Android 页面提供明确的“一键应用到 Android 锁屏”入口；Web、iOS 或 Expo Go 缺少原生模块时不伪造成功。
