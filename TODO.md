@@ -28,7 +28,7 @@ Expo Web/Cloud Preview 不能证明麦克风、系统通知、震动、Android W
 - [x] CHANGE-002：完整编辑面板、时间/重要/紧急/符号选择和删除确认；扩展为分离日期/时刻、中文语音回填、语义符号、每日开关、完成撤销、键盘避让和四张背景。
 - [x] CHANGE-003：在线语音识别及权限、网络、无匹配失败路径已并入 CHANGE-002；真实 Android/iOS 权限弹窗仍未在设备上回归。
 - [x] CHANGE-004：本地通知、声音/震动设置和阈值重建；真实设备通知展示仍未测。
-- [ ] CHANGE-005：Android 壁纸与锁屏通知/组件适配。
+- [x] CHANGE-005：Android 壁纸与锁屏通知/组件适配；Cloud Web/Expo Go 不替代真实 Android 验收。
 - [ ] CHANGE-006：iOS WidgetKit、通知和手动设置图片引导。
 - [ ] CHANGE-007：自定义图片、裁切、安全区和对比度保护。
 - [ ] CHANGE-008：跨平台原生构建、隐私说明、可访问性和回归验收。
@@ -47,6 +47,20 @@ Expo Web/Cloud Preview 不能证明麦克风、系统通知、震动、Android W
 ### CHANGE-004 未测项
 
 真实 Android/iOS development build 中的权限弹窗、通知声音、震动、锁屏隐私展示、系统静音/勿扰、省电和厂商后台策略仍标记为 `NOT_TESTED`，不以 Cloud Web Preview 结果替代。
+
+## CHANGE-005：Android 壁纸与锁屏通知/组件适配
+
+**状态：已完成源码切片；Cloud checkpoint 前，原生设备验收未开始**
+
+- [x] Android 原生适配器接收当前隐私投影，使用 `WallpaperManager.FLAG_LOCK` 生成并设置锁屏图片；权限拒绝或写入失败返回可读状态。源码已实现，真实执行 `NOT_TESTED`。
+- [x] Android 页面提供明确的“一键应用到 Android 锁屏”入口；Web、iOS 或 Expo Go 缺少原生模块时不伪造成功。
+- [x] Android AppWidget receiver、provider metadata 和布局源码存在；小组件只显示当前隐私投影后的内容。
+- [x] CHANGE-004 本机通知继续作为动态提醒主路径；不承诺壁纸或小组件绕过系统锁屏隐私、通知和后台限制。
+- [x] TypeScript、目标文件 lint、Web 导出通过；真实 Android development build、权限弹窗、壁纸效果和锁屏小组件显示单独标记 `NOT_TESTED`。
+
+### CHANGE-005 实际验收证据
+
+`pnpm check` 通过；目标文件 lint 通过；`pnpm test` 通过（42 项通过，1 项既有认证测试跳过）；Expo Web 导出成功并生成 `index.html`；Metro 返回 HTTP 200，API 服务正常监听；`android/` 目录不存在，CNG 边界保持。新增 `android-wallpaper.test.ts` 覆盖完成事项过滤及 TEXT/SYMBOL 隐私投影。
 
 ## CHANGE-002 / v0.4：语音解析、重复事项与单手编辑体验
 

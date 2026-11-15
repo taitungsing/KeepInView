@@ -18,6 +18,7 @@ import { ReminderPreview } from "@/components/reminder-preview";
 import { ScreenContainer } from "@/components/screen-container";
 import { useReminderStore } from "@/hooks/use-reminder-store";
 import { BACKGROUNDS, getBackground } from "@/lib/reminder/backgrounds";
+import { applyAndroidLockScreen } from "@/lib/reminder/android-wallpaper";
 import { getColorStage, stageColors } from "@/lib/reminder/rules";
 import type { DisplayMode, TodoItem } from "@/lib/reminder/types";
 
@@ -46,6 +47,7 @@ function ReminderHome() {
   const [feedback, setFeedback] = useState<string | null>(null);
   const [undoTarget, setUndoTarget] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<TodoItem | null>(null);
+  const [wallpaperBusy, setWallpaperBusy] = useState(false);
 
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 60_000);
@@ -133,6 +135,13 @@ function ReminderHome() {
     setFeedback("已从当前提醒中移除");
   }
 
+  async function applyAndroidWallpaper() {
+    setWallpaperBusy(true);
+    const result = await applyAndroidLockScreen(store.activeItems, store.settings);
+    setWallpaperBusy(false);
+    setFeedback(result.message);
+  }
+
   if (!store.hydrated) {
     return (
       <ScreenContainer>
@@ -212,6 +221,24 @@ function ReminderHome() {
               <Text className="text-[12px] font-semibold text-[#6F7C75]">锁屏预览 · {selectedBackground.name}</Text>
               <Text className="text-[11px] font-medium text-[#8B958F]">颜色会随时间变化</Text>
             </View>
+            <Pressable
+              onPress={() => void applyAndroidWallpaper()}
+              disabled={wallpaperBusy}
+              style={({ pressed }) => ({
+                opacity: wallpaperBusy ? 0.55 : pressed ? 0.75 : 1,
+                marginTop: 12,
+                borderRadius: 17,
+                borderWidth: 1,
+                borderColor: "#17302D",
+                backgroundColor: "#E3ECE5",
+                paddingVertical: 12,
+                alignItems: "center",
+              })}
+            >
+              <Text className="text-[13px] font-bold text-[#17302D]">
+                {wallpaperBusy ? "正在应用…" : "一键应用到 Android 锁屏"}
+              </Text>
+            </Pressable>
           </View>
 
           <View className="mt-7 flex-row items-center justify-between">

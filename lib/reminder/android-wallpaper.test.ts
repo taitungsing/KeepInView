@@ -1,0 +1,50 @@
+import { describe, expect, it } from "vitest";
+import { buildAndroidWidgetText, createAndroidWallpaperPayload } from "./android-wallpaper";
+
+type DisplayMode = "TEXT" | "SYMBOL" | "TEXT_SYMBOL";
+
+const settings = (displayMode: DisplayMode) => ({
+  displayMode,
+  backgroundId: "mist-lines",
+  notificationsEnabled: true,
+  soundEnabled: true,
+  vibrationEnabled: true,
+});
+
+const item = (overrides: Record<string, unknown> = {}) => ({
+  id: "item-1",
+  text: "去银行",
+  occurDate: null,
+  occurTime: null,
+  isImportant: false,
+  isUrgent: false,
+  symbolType: "emoji" as const,
+  symbolValue: "▣",
+  repeatDaily: false,
+  lastCompletedDate: null,
+  status: "ACTIVE" as "ACTIVE" | "COMPLETED",
+  createdAt: "2026-11-15T00:00:00.000Z",
+  updatedAt: "2026-11-15T00:00:00.000Z",
+  completedAt: null,
+  ...overrides,
+});
+
+describe("Android lock-screen projection", () => {
+  it("filters completed items before native rendering", () => {
+    const payload = createAndroidWallpaperPayload([item(), item({ id: "done", status: "COMPLETED", text: "已完成" })], settings("TEXT_SYMBOL"));
+    expect(payload.items).toHaveLength(1);
+    expect(payload.items[0].text).toBe("去银行");
+  });
+
+  it("keeps hidden fields out of the symbol-only widget projection", () => {
+    const text = buildAndroidWidgetText([item()], settings("SYMBOL"));
+    expect(text).toContain("▣");
+    expect(text).not.toContain("去银行");
+  });
+
+  it("keeps hidden fields out of the text-only widget projection", () => {
+    const text = buildAndroidWidgetText([item()], settings("TEXT"));
+    expect(text).toContain("去银行");
+    expect(text).not.toContain("▣");
+  });
+});
