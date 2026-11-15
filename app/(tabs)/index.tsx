@@ -1,4 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
+import * as ImagePicker from "expo-image-picker";
 import { useEffect, useMemo, useState } from "react";
 import {
   Image,
@@ -17,8 +18,9 @@ import { ReminderCard } from "@/components/reminder-card";
 import { ReminderPreview } from "@/components/reminder-preview";
 import { ScreenContainer } from "@/components/screen-container";
 import { useReminderStore } from "@/hooks/use-reminder-store";
-import { BACKGROUNDS, getBackground } from "@/lib/reminder/backgrounds";
+import { BACKGROUNDS, getAvailableBackgrounds, getBackgroundForSettings } from "@/lib/reminder/backgrounds";
 import { applyAndroidLockScreen } from "@/lib/reminder/android-wallpaper";
+import { CUSTOM_BACKGROUND_ID, persistCustomBackground, removeCustomBackground } from "@/lib/reminder/custom-background";
 import { prepareIosLockScreen } from "@/lib/reminder/ios-lock-screen";
 import { getColorStage, stageColors } from "@/lib/reminder/rules";
 import type { DisplayMode, TodoItem } from "@/lib/reminder/types";
@@ -49,6 +51,7 @@ function ReminderHome() {
   const [undoTarget, setUndoTarget] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<TodoItem | null>(null);
   const [wallpaperBusy, setWallpaperBusy] = useState(false);
+  const [backgroundBusy, setBackgroundBusy] = useState(false);
   const [iosBusy, setIosBusy] = useState(false);
   const [iosGuideVisible, setIosGuideVisible] = useState(false);
   const [iosGuideMessage, setIosGuideMessage] = useState("先生成一张适合锁屏的提醒图片。");
@@ -59,7 +62,8 @@ function ReminderHome() {
   }, []);
 
   const currentItem = store.activeItems[0] ?? null;
-  const selectedBackground = getBackground(store.settings.backgroundId);
+  const selectedBackground = getBackgroundForSettings(store.settings);
+  const availableBackgrounds = getAvailableBackgrounds(store.settings);
   const stages = useMemo(
     () =>
       store.activeItems.reduce(
@@ -90,6 +94,37 @@ function ReminderHome() {
     }
     setQuickText("");
     setFeedback("已留在列表里");
+  }
+
+  async function chooseCustomBackground() {
+    setBackgroundBusy(true);
+    try {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync(false);
+      if (!permission.granted) {
+        setFeedback("没有照片权限，仍可以继续使用内置背景");
+        return;
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+        allowsEditing: true,
+        aspect: [9, 19.5],
+        quality: 0.88,
+      });
+      if (result.canceled || !result.assets[0]?.uri) return;
+      const persisted = await persistCustomBackground(result.assets[0].uri);
+      await store.updateSettings({ backgroundId: CUSTOM_BACKGROUND_ID, customBackgroundUri: persisted.uri });
+      setFeedback("自定义背景已保存；预览中的上下安全区会尽量避开重要内容");
+    } catch {
+      setFeedback("图片暂时无法使用，请换一张图片再试");
+    } finally {
+      setBackgroundBusy(false);
+    }
+  }
+
+  async function clearCustomBackground() {
+    removeCustomBackground(store.settings.customBackgroundUri);
+    await store.updateSettings({ backgroundId: BACKGROUNDS[0].id, customBackgroundUri: null });
+    setFeedback("已移除自定义背景，回到内置背景");
   }
 
   function openNewItem(defaultText = "", autoStartVoice = false) {
@@ -407,10 +442,27 @@ function ReminderHome() {
                 <Text className="text-[18px] font-bold text-[#17302D]">背景</Text>
                 <Text className="mt-1 text-[12px] text-[#7E8981]">淡一点，让提醒更清楚</Text>
               </View>
-              <Text className="text-[11px] font-semibold text-[#7E8981]">{BACKGROUNDS.length} 张内置图</Text>
+              <Text className="text-[11px] font-semibold text-[#7E8981]">{availableBackgrounds.length} 张背景</Text>
             </View>
+            <Pressable
+              onPress={() => void chooseCustomBackground()}
+              disabled={backgroundBusy}
+              className="mt-3 flex-row items-center rounded-[18px] border border-dashed border-[#BFC9BE] bg-[#FFFCF6] px-3 py-3"
+              style={({ pressed }) => ({ opacity: pressed || backgroundBusy ? 0.65 : 1 })}
+            >
+              <View className="mr-3 h-10 w-10 items-center justify-center rounded-[14px] bg-[#E3EEE5]">
+                <Ionicons name="image-outline" size={20} color="#17302D" />
+              </View>
+              <View className="flex-1">
+                <Text className="text-[13px] font-bold text-[#17302D]">
+                  {backgroundBusy ? "正在处理图片…" : "从本机选择图片"}
+                </Text>
+                <Text className="mt-1 text-[11px] leading-4 text-[#7E8981]">选择后可裁切，预览会保留上下锁屏安全区</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={16} color="#7E8981" />
+            </Pressable>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mt-3" contentContainerStyle={{ gap: 10 }}>
-              {BACKGROUNDS.map((background) => {
+              {availableBackgrounds.map((background) => {
                 const selected = background.id === store.settings.backgroundId;
                 return (
                   <Pressable
@@ -440,6 +492,11 @@ function ReminderHome() {
                 );
               })}
             </ScrollView>
+            {store.settings.customBackgroundUri ? (
+              <Pressable onPress={() => void clearCustomBackground()} className="mt-2 self-start px-1 py-1">
+                <Text className="text-[11px] font-semibold text-[#A65D4C]">移除自定义图片</Text>
+              </Pressable>
+            ) : null}
           </View>
         </ScrollView>
 

@@ -108,6 +108,7 @@ const config: ExpoConfig = {
   },
   plugins: [
     "expo-asset",
+    "expo-image-picker",
     "expo-router",
     [
       "expo-audio",

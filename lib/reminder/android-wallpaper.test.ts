@@ -6,6 +6,7 @@ type DisplayMode = "TEXT" | "SYMBOL" | "TEXT_SYMBOL";
 const settings = (displayMode: DisplayMode) => ({
   displayMode,
   backgroundId: "mist-lines",
+  customBackgroundUri: null,
   notificationsEnabled: true,
   soundEnabled: true,
   vibrationEnabled: true,

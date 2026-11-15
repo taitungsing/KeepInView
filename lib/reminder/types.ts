@@ -2,6 +2,7 @@ export type TodoStatus = "ACTIVE" | "COMPLETED" | "DELETED";
 export type ColorStage = "GREEN" | "YELLOW" | "RED" | "GRAY";
 export type DisplayMode = "TEXT" | "SYMBOL" | "TEXT_SYMBOL";
 export type SymbolType = "emoji" | "textBadge";
+export const CUSTOM_BACKGROUND_ID = "custom-upload";
 
 export interface TodoItem {
   id: string;
@@ -23,6 +24,7 @@ export interface TodoItem {
 export interface DisplaySettings {
   displayMode: DisplayMode;
   backgroundId: string;
+  customBackgroundUri: string | null;
   notificationsEnabled: boolean;
   soundEnabled: boolean;
   vibrationEnabled: boolean;

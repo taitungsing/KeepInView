@@ -6,7 +6,7 @@
 - 实现环境：Manus Cloud Mobile
 - 技术栈：Expo Router + React Native + TypeScript + NativeWind；后续按需接入 Android/iOS 原生适配
 - 数据边界：事项、设置和本地资源优先存储在设备端；不创建 App 自有账号、不做事项云同步、不上传自定义图片；托管 starter 的服务层只保留模板能力，不作为产品事项数据源
-- 当前切片：`CHANGE-006`
+- 当前切片：`CHANGE-007`
 
 ## 产品范围保留
 
@@ -23,6 +23,8 @@ CHANGE-004 已实现本机通知的共享调度层、通知正文隐私投影、
 - `modules/lockremind-android/`：CNG 本地 Expo Module；Android Canvas 生成锁屏 PNG，调用 `WallpaperManager.FLAG_LOCK`，并刷新轻量 AppWidget。生成的 `android/` 目录不提交。
 - `lib/reminder/ios-lock-screen.ts`：iOS 原生边界；复用活动事项过滤、时间颜色和隐私模式投影，并在 Web/Android/Expo Go 缺少模块时返回降级状态。
 - `modules/lockremind-ios/`：CNG 本地 Expo Module；Swift/UIKit 生成高反差锁屏图并尝试保存照片，另附 WidgetKit Swift 源码骨架。WidgetKit extension target 与 App Group 需要后续 iOS development build 配置。
+- `lib/reminder/custom-background.ts`：自定义图片选择结果的本机文档目录持久化和清理；Web 仅保留当前会话 URI，不上传到服务端。
+- `lib/reminder/backgrounds.ts`：将内置背景与自定义背景统一为同一预览资源契约，并为自定义图提供高反差默认前景色。
 - `hooks/`：本机事项存储 hook，使用 `@react-native-async-storage/async-storage`，统一加载、保存、恢复和错误状态。
 - `assets/`：启动图标和后续内置壁纸资源；当前切片的抽象背景用共享组件绘制，避免引入未验证的图像依赖。
 - `app.config.ts`：保留 starter 生成的 appSlug、scheme、Android/iOS 标识，声明 `SET_WALLPAPER` 和 iOS 照片权限；原生实现通过本地 Expo Module 进入 development build。
@@ -65,7 +67,7 @@ CHANGE-004 已实现本机通知的共享调度层、通知正文隐私投影、
 4. `CHANGE-004`：本地通知调度、声音/震动设置、阈值变更重建和系统权限反馈。
 5. `CHANGE-005`：Android WallpaperManager、锁屏展示/通知适配器及真实应用结果状态；Cloud Web/Expo Go 只验证共享代码和降级提示。
 6. `CHANGE-006`：iOS WidgetKit、通知、生成锁屏图及手动设置引导；补充原生构建验收。
-7. `CHANGE-007`：自定义图片选择、裁切、安全区、对比度保护和本机资源生命周期。
+7. `CHANGE-007`：自定义图片选择、裁切、安全区、对比度保护和本机资源生命周期；当前实施中。
 8. `CHANGE-008`：跨平台回归、隐私说明、可访问性、错误恢复和 Android/iOS 构建交付。
 
 ## 本轮完成定义

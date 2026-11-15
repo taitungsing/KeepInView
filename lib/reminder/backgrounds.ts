@@ -1,4 +1,5 @@
 import type { DisplaySettings, ReminderBackground } from "./types";
+import { CUSTOM_BACKGROUND_ID } from "./types";
 
 export const BACKGROUNDS: ReminderBackground[] = [
   {
@@ -38,6 +39,7 @@ export const BACKGROUNDS: ReminderBackground[] = [
 export const DEFAULT_DISPLAY_SETTINGS: DisplaySettings = {
   displayMode: "TEXT_SYMBOL",
   backgroundId: BACKGROUNDS[0].id,
+  customBackgroundUri: null,
   notificationsEnabled: true,
   soundEnabled: true,
   vibrationEnabled: true,
@@ -45,4 +47,23 @@ export const DEFAULT_DISPLAY_SETTINGS: DisplaySettings = {
 
 export function getBackground(id: string): ReminderBackground {
   return BACKGROUNDS.find((background) => background.id === id) ?? BACKGROUNDS[0];
+}
+
+export function getBackgroundForSettings(settings: DisplaySettings): ReminderBackground {
+  if (settings.backgroundId === CUSTOM_BACKGROUND_ID && settings.customBackgroundUri) {
+    return {
+      id: CUSTOM_BACKGROUND_ID,
+      name: "我的图片",
+      source: { uri: settings.customBackgroundUri },
+      fallbackColor: "#E7EFE8",
+      inkColor: "#17302D",
+      accentColor: "#C96857",
+    };
+  }
+  return getBackground(settings.backgroundId);
+}
+
+export function getAvailableBackgrounds(settings: DisplaySettings): ReminderBackground[] {
+  const custom = settings.customBackgroundUri ? getBackgroundForSettings({ ...settings, backgroundId: CUSTOM_BACKGROUND_ID }) : null;
+  return custom ? [...BACKGROUNDS, custom] : BACKGROUNDS;
 }

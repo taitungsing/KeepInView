@@ -1,5 +1,6 @@
 import { ImageBackground, Text, View } from "react-native";
-import { getBackground } from "@/lib/reminder/backgrounds";
+import { getBackgroundForSettings } from "@/lib/reminder/backgrounds";
+import { CUSTOM_SAFE_AREA_HEIGHT, getBackgroundPresentation } from "@/lib/reminder/background-presentation";
 import { formatOccurrence, getColorStage, getDisplayProjection, stageColors } from "@/lib/reminder/rules";
 import { getReminderSymbol } from "@/lib/reminder/symbols";
 import type { DisplaySettings, TodoItem } from "@/lib/reminder/types";
@@ -10,7 +11,8 @@ interface ReminderPreviewProps {
 }
 
 export function ReminderPreview({ item, settings }: ReminderPreviewProps) {
-  const background = getBackground(settings.backgroundId);
+  const background = getBackgroundForSettings(settings);
+  const presentation = getBackgroundPresentation(background.id);
   const projection = getDisplayProjection(settings.displayMode);
   const stage = item ? getColorStage(item) : "GREEN";
   const stageColor = stageColors[stage].solid;
@@ -39,7 +41,7 @@ export function ReminderPreview({ item, settings }: ReminderPreviewProps) {
         imageStyle={{ opacity: 0.92 }}
         style={{ minHeight: 222, justifyContent: "flex-end" }}
       >
-        <View className="p-5" style={{ backgroundColor: "rgba(255,255,255,0.12)" }}>
+        <View className="p-5" style={{ backgroundColor: `rgba(255,255,255,${presentation.contentOverlayOpacity})` }}>
           <View className="mb-9 flex-row items-center justify-between">
             <Text className="text-[11px] font-semibold uppercase tracking-[2px]" style={{ color: ink }}>
               LOCK SCREEN / PREVIEW
@@ -65,6 +67,21 @@ export function ReminderPreview({ item, settings }: ReminderPreviewProps) {
             ) : null}
           </View>
         </View>
+        {presentation.showsSafeAreaLabel ? (
+          <>
+            <View
+              className="absolute inset-x-0 top-0 bg-black/10"
+              style={{ height: CUSTOM_SAFE_AREA_HEIGHT, opacity: presentation.safeAreaOpacity / 0.1 }}
+            />
+            <View
+              className="absolute inset-x-0 bottom-0 bg-black/10"
+              style={{ height: CUSTOM_SAFE_AREA_HEIGHT, opacity: presentation.safeAreaOpacity / 0.1 }}
+            />
+            <View className="absolute left-3 top-3 rounded-full bg-black/30 px-2 py-1">
+              <Text className="text-[9px] font-bold tracking-[1px] text-white">安全区预览</Text>
+            </View>
+          </>
+        ) : null}
       </ImageBackground>
     </View>
   );
