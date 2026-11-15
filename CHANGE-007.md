@@ -52,6 +52,6 @@
 
 ## 实施结果
 
-共享代码切片已完成。新增 `expo-image-picker` 和 `expo-file-system`；显示设置新增 `customBackgroundUri`；背景预览新增自定义图的安全区标识和更强内容遮罩；原生平台图片复制到 App 文档目录，Web 维持当前会话 URI。`pnpm check`、CHANGE-007 目标文件 lint、全量测试和 Expo Web 导出均通过；测试为 47 项通过、1 项既有认证测试跳过。
+共享代码切片已完成，Cloud checkpoint 为 `994b4c6`。新增 `expo-image-picker` 和 `expo-file-system`；显示设置新增 `customBackgroundUri`；背景预览新增自定义图的安全区标识和更强内容遮罩；原生平台图片复制到 App 文档目录，Web 维持当前会话 URI。`pnpm check`、CHANGE-007 目标文件 lint、全量测试和 Expo Web 导出均通过；测试为 47 项通过、1 项既有认证测试跳过。
 
 真实 Android/iOS 相册权限、系统裁切界面、原生文档目录复制、图片长期保留和最终锁屏画面仍为 `NOT_TESTED`。Cloud Preview 只证明共享代码与 Web 降级路径可打包运行。
