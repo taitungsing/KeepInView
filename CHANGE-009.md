@@ -32,7 +32,17 @@
 - Expo Web export
 - 真实 Android/iOS development build 不在本 Cloud 切片中，仍标记 `NOT_TESTED`。
 
-## 状态
+## 实施结果
 
-- 实施状态：进行中
-- 代码尚未提交 checkpoint
+- 实施状态：已完成
+- Cloud checkpoint：`9984bcd`
+- `pnpm check`：PASS
+- 目标文件 ESLint：PASS
+- `pnpm test`：52 passed，1 skipped（既有认证测试）
+- Expo Web export：PASS，生成 `index.html`
+- Preview：Metro HTTP 200；API 根路径 HTTP 404，符合当前模板行为
+- CNG 边界：根目录无 `android/`、`ios/`
+
+## 未测项
+
+真实 Android/iOS development build、系统键盘在不同厂商设备上的布局、锁屏壁纸和 WidgetKit 效果仍为 `NOT_TESTED`。

@@ -130,7 +130,7 @@ Cloud Preview 已验证 TypeScript、Expo Web 打包和业务纯函数；它不�
 
 ## CHANGE-009：紧凑日期与时刻输入格式
 
-**状态：实现完成，待 checkpoint；真实 Android/iOS development build 未测**
+**状态：已完成，Cloud checkpoint `9984bcd`；真实 Android/iOS development build 未测**
 
 - [x] 日期编辑框默认显示并接受四位 `MMDD`，例如 `1117`；同时接受八位 `YYYYMMDD`，例如 `20261117`。
 - [x] 时刻编辑框默认显示并接受四位 `HHmm`，例如 `0930`。
