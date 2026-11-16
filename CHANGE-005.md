@@ -60,3 +60,9 @@ Android 权限拒绝、原生模块缺失、壁纸写入失败或小组件宿主
 已完成本地 Expo Module 声明、`SET_WALLPAPER` 权限、`WallpaperManager.FLAG_LOCK` Canvas 渲染源码、AppWidget receiver/provider/layout、JS 隐私投影适配器和 Android 一键入口。`pnpm check` 通过；CHANGE-005 目标文件 lint 通过；`pnpm test` 通过（42 项通过，1 项既有认证测试跳过）；Expo Web 导出通过并生成 `index.html`；Metro 返回 HTTP 200，API 服务正常监听；未生成或提交 `android/` 目录。
 
 Cloud Web/Expo Go 只能证明共享 JS 和降级提示可打包，不能证明 development build 中的 Kotlin 编译、Android 权限弹窗、WallpaperManager 写入、系统锁屏裁切、AppWidget 出现在锁屏或厂商后台刷新。因此上述原生结果均为 `NOT_TESTED`，下一阶段需要 Android development build 或真实设备验收。
+
+## Android Cloud 验收补充
+
+本轮在当前 Cloud Sandbox 完成了 `pnpm check`、`pnpm test`（52 passed，1 skipped）、Android 目标文件 lint、Expo 公共配置解析、Android 本地 Module 自动链接审计、原生权限/WallpaperManager/AppWidget 静态审计和 Metro 健康检查。结果均为 PASS（API 根路径 HTTP 404 为当前模板预期行为）。
+
+由于当前可用设备只有 Cloud Sandbox 和 Windows 桌面，没有 Android 真机或 development build，安装、权限弹窗、实际锁屏壁纸、小组件、通知声音/震动和系统输入法避让继续保持 `NOT_TESTED`。逐步验收清单见 [`docs/android-acceptance-report.md`](docs/android-acceptance-report.md)。

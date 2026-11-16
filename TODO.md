@@ -139,3 +139,11 @@ Cloud Preview 已验证 TypeScript、Expo Web 打包和业务纯函数；它不�
 - [x] `pnpm check`、目标 lint、`pnpm test` 已通过；新增紧凑格式边界测试。
 
 真实 Android/iOS development build、系统键盘和锁屏效果仍需设备验收，当前标记为 `NOT_TESTED`。
+
+## Android 验收阶段：Cloud 检查与真机清单
+
+**状态：Cloud 检查完成；真实 Android 设备验收未开始**
+
+Cloud 已通过 TypeScript、全量测试、Android 目标 lint、Expo 配置解析、本地 Module 自动链接、原生权限/WallpaperManager/AppWidget 静态审计和 Metro 健康检查。真实设备的安装、权限、锁屏壁纸、小组件、通知声音/震动、输入法避让仍为 `NOT_TESTED`。
+
+完整操作步骤、预期结果、证据要求和判定规则见 `docs/android-acceptance-report.md`。
