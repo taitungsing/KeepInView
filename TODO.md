@@ -114,7 +114,7 @@ Cloud Preview 已验证 TypeScript、Expo Web 打包和业务纯函数；它不�
 
 ## CHANGE-008：输入解析、符号显示、编辑简化、键盘避让与 Android 接入
 
-**状态：实现完成，待 Cloud checkpoint；真实 Android development build 与系统键盘布局未测**
+**状态：已完成，Cloud checkpoint `4355cd6`；真实 Android development build 与系统键盘布局未测**
 
 - [x] 语音和文字输入共用解析器；支持 `11月21日 下午2点30分`、`明天上午8点半`，自动回填日期/时刻并清理事项文本。
 - [x] 仅时刻输入保留日期为空并提示用户补充；仅日期输入保留时刻为空并提示；文本快速输入也写入现有日期/时刻字段。
