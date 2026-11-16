@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { getColorStage, getDisplayProjection, getLocalDateString, getLocalTimeString } from "./rules";
+import {
+  formatDateInputValue,
+  formatTimeInputValue,
+  getColorStage,
+  getDisplayProjection,
+  getLocalDateString,
+  getLocalTimeString,
+  parseDateInput,
+  parseTimeInput,
+} from "./rules";
 
 const now = new Date(2026, 10, 20, 0, 0, 0);
 const atHours = (hours: number) => new Date(now.getTime() + hours * 60 * 60 * 1000);
@@ -42,5 +51,29 @@ describe("getDisplayProjection", () => {
     expect(getDisplayProjection("TEXT")).toEqual({ showTime: true, showText: true, showSymbol: false });
     expect(getDisplayProjection("SYMBOL")).toEqual({ showTime: true, showText: false, showSymbol: true });
     expect(getDisplayProjection("TEXT_SYMBOL")).toEqual({ showTime: true, showText: true, showSymbol: true });
+  });
+});
+
+describe("compact date and time input", () => {
+  it("normalizes MMDD using the current local year", () => {
+    const current = new Date(2026, 10, 17);
+    expect(parseDateInput("1117", current)).toBe("2026-11-17");
+    expect(formatDateInputValue("2026-11-17", current)).toBe("1117");
+  });
+
+  it("keeps an explicit year as YYYYMMDD", () => {
+    const current = new Date(2026, 10, 17);
+    expect(parseDateInput("20271225", current)).toBe("2027-12-25");
+    expect(formatDateInputValue("2027-12-25", current)).toBe("20271225");
+  });
+
+  it("normalizes HHmm and keeps the field compact", () => {
+    expect(parseTimeInput("0930")).toBe("09:30");
+    expect(formatTimeInputValue("09:30")).toBe("0930");
+  });
+
+  it("rejects invalid compact values", () => {
+    expect(parseDateInput("0230", new Date(2026, 1, 1))).toBeNull();
+    expect(parseTimeInput("2460")).toBeNull();
   });
 });

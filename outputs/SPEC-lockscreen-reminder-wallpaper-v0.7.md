@@ -4,10 +4,10 @@
 
 - **规格 ID**：`SPEC-lockscreen-reminder-wallpaper`
 - **版本**：`v0.7`
-- **状态**：`AWAITING_CONFIRMATION`
+- **状态**：`CONFIRMED`
 - **对应变更**：`CHANGE-009`
 - **平台**：Cross-platform Native Mobile；当前工程为 Expo/React Native/TypeScript，并包含 Android 原生 Module 适配边界
-- **重要门禁**：本版本包含新的输入格式变更，尚未确认，暂不开始 CHANGE-009 实施。
+- **重要门禁**：用户已明确确认本版本并要求开始开发；CHANGE-009 实施已启动。
 
 ## 变更摘要（相对于 v0.5）
 
@@ -81,7 +81,7 @@
 - `KB-06` 数据契约：明确日期、时刻、事项文本、符号类型和显示设置字段映射。
 - `KB-08` 业务规则：定义中文日期时刻解析、字段回填、符号覆盖和 Android 失败反馈。
 - `KB-09` 验收追踪：定义 `AC-*` 与 `TEST-*`，区分 Cloud 可测和真实设备 `NOT_TESTED`。
-- `KB-12` 输出与确认：当前版本等待用户明确确认。
+- `KB-12` 输出与确认：用户已明确确认当前版本，进入 CHANGE-009 实施。
 
 ## 6. 结构化规格
 
@@ -234,6 +234,6 @@
 
 ## 状态与确认
 
-当前状态：`AWAITING_CONFIRMATION`。本版本尚未开始实现。用户已确认：默认采用四位 `MMDD`，同时保留八位 `YYYYMMDD` 可选；产品定位为当天或未来几天内的轻量提醒，不扩展为完整日历产品。
+当前状态：`CONFIRMED`。用户已明确确认：默认采用四位 `MMDD`，同时保留八位 `YYYYMMDD` 可选；产品定位为当天或未来几天内的轻量提醒，不扩展为完整日历产品。
 
 请明确回复：**“确认 SPEC-lockscreen-reminder-wallpaper v0.7 并开始开发”**；或指出需要修改的格式、示例或内部存储策略。

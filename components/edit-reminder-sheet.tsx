@@ -12,17 +12,23 @@ import {
 } from "react-native";
 import { useSpeechRecognition } from "@/hooks/use-speech-recognition";
 import type { NewTodoInput } from "@/hooks/use-reminder-store";
-import { isValidBadge, parseDateInput, parseTimeInput } from "@/lib/reminder/rules";
+import {
+  formatDateInputValue,
+  formatTimeInputValue,
+  isValidBadge,
+  parseDateInput,
+  parseTimeInput,
+} from "@/lib/reminder/rules";
 import { parseSpeechTranscript } from "@/lib/reminder/speech-parser";
 import { REMINDER_SYMBOLS, SYMBOL_CATEGORIES } from "@/lib/reminder/symbols";
 import type { SymbolType, TodoItem } from "@/lib/reminder/types";
 
 function initialDate(item: TodoItem | null): string {
-  return item?.occurDate ?? "";
+  return formatDateInputValue(item?.occurDate ?? null);
 }
 
 function initialTime(item: TodoItem | null): string {
-  return item?.occurTime ?? "";
+  return formatTimeInputValue(item?.occurTime ?? null);
 }
 
 interface EditReminderSheetProps {
@@ -57,15 +63,15 @@ export function EditReminderSheet({
   const applySpeechTranscript = useCallback((transcript: string) => {
     const draft = parseSpeechTranscript(transcript, new Date());
     setText(draft.parsedText || transcript);
-    if (draft.parsedDate) setOccurDate(draft.parsedDate);
-    if (draft.parsedTime) setOccurTime(draft.parsedTime);
+    if (draft.parsedDate) setOccurDate(formatDateInputValue(draft.parsedDate));
+    if (draft.parsedTime) setOccurTime(formatTimeInputValue(draft.parsedTime));
     setError(draft.parseWarnings[0] ?? null);
   }, []);
   const handleTextChange = useCallback((value: string) => {
     const draft = parseSpeechTranscript(value, new Date());
     setText(draft.parsedDate || draft.parsedTime ? draft.parsedText : value);
-    if (draft.parsedDate) setOccurDate(draft.parsedDate);
-    if (draft.parsedTime) setOccurTime(draft.parsedTime);
+    if (draft.parsedDate) setOccurDate(formatDateInputValue(draft.parsedDate));
+    if (draft.parsedTime) setOccurTime(formatTimeInputValue(draft.parsedTime));
     if (draft.parsedDate || draft.parsedTime) setError(draft.parseWarnings[0] ?? null);
   }, []);
   const speech = useSpeechRecognition(applySpeechTranscript);
@@ -95,11 +101,11 @@ export function EditReminderSheet({
     const normalizedDate = occurDate.trim() ? parseDateInput(occurDate) : null;
     const normalizedTime = occurTime.trim() ? parseTimeInput(occurTime) : null;
     if (occurDate.trim() && !normalizedDate) {
-      setError("日期格式示例：2026-11-20");
+      setError("日期请输入 4 位 MMDD，例如 1117；也可输入 8 位 YYYYMMDD");
       return;
     }
     if (occurTime.trim() && !normalizedTime) {
-      setError("时刻格式示例：09:30");
+      setError("时刻请输入 4 位 HHmm，例如 0930");
       return;
     }
     if (repeatDaily && !normalizedTime) {
@@ -202,10 +208,10 @@ export function EditReminderSheet({
                 <Text className="mb-2 text-[12px] font-semibold text-[#6F7C75]">发生日期</Text>
                 <TextInput
                   value={occurDate}
-                  onChangeText={setOccurDate}
-                  placeholder="2026-11-20"
+                  onChangeText={(value) => setOccurDate(value.replace(/\D/g, "").slice(0, 8))}
+                  placeholder="1117 / 20261117"
                   placeholderTextColor="#A5AAA3"
-                  keyboardType="numbers-and-punctuation"
+                  keyboardType="number-pad"
                   className="rounded-2xl border border-[#E2DED2] bg-[#F6F2E9] px-3 py-3 text-[14px] text-[#17302D]"
                 />
               </View>
@@ -213,10 +219,10 @@ export function EditReminderSheet({
                 <Text className="mb-2 text-[12px] font-semibold text-[#6F7C75]">发生时刻</Text>
                 <TextInput
                   value={occurTime}
-                  onChangeText={setOccurTime}
-                  placeholder="09:30"
+                  onChangeText={(value) => setOccurTime(value.replace(/\D/g, "").slice(0, 4))}
+                  placeholder="0930"
                   placeholderTextColor="#A5AAA3"
-                  keyboardType="numbers-and-punctuation"
+                  keyboardType="number-pad"
                   className="rounded-2xl border border-[#E2DED2] bg-[#F6F2E9] px-3 py-3 text-[14px] text-[#17302D]"
                 />
               </View>

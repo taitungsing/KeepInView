@@ -127,3 +127,15 @@ Cloud Preview 已验证 TypeScript、Expo Web 打包和业务纯函数；它不�
 ### CHANGE-008 未测项
 
 真实 Android development build、`WallpaperManager.FLAG_LOCK` 权限与锁屏效果、AppWidget 展示、系统输入法在不同厂商设备上的避让，均为 `NOT_TESTED`。Cloud/Web/Expo Go 不替代设备验收。
+
+## CHANGE-009：紧凑日期与时刻输入格式
+
+**状态：实现完成，待 checkpoint；真实 Android/iOS development build 未测**
+
+- [x] 日期编辑框默认显示并接受四位 `MMDD`，例如 `1117`；同时接受八位 `YYYYMMDD`，例如 `20261117`。
+- [x] 时刻编辑框默认显示并接受四位 `HHmm`，例如 `0930`。
+- [x] 语音/文字解析结果回填编辑区时使用紧凑格式；内部保存仍规范化为 `YYYY-MM-DD` 与 `HH:mm`。
+- [x] 已有事项、通知、颜色阶段、每日提醒、隐私投影和原生模块契约保持兼容。
+- [x] `pnpm check`、目标 lint、`pnpm test` 已通过；新增紧凑格式边界测试。
+
+真实 Android/iOS development build、系统键盘和锁屏效果仍需设备验收，当前标记为 `NOT_TESTED`。

@@ -17,10 +17,15 @@ export function getLocalTimeString(date: Date): string {
   return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-export function parseDateInput(value: string): string | null {
-  const match = value.trim().match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/);
+export function parseDateInput(value: string, now = new Date()): string | null {
+  const trimmed = value.trim();
+  const canonicalMatch = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const compactMatch = trimmed.match(/^(?:(\d{4}))?(\d{2})(\d{2})$/);
+  const match = canonicalMatch ?? compactMatch;
   if (!match) return null;
-  const [, yearText, monthText, dayText] = match;
+  const [, yearText, monthText, dayText] = canonicalMatch
+    ? match
+    : [match[0], match[1] ?? String(now.getFullYear()), match[2], match[3]];
   const year = Number(yearText);
   const month = Number(monthText);
   const day = Number(dayText);
@@ -36,11 +41,32 @@ export function parseDateInput(value: string): string | null {
 }
 
 export function parseTimeInput(value: string): string | null {
-  const match = value.trim().match(/^(\d{1,2}):([0-5]\d)$/);
+  const trimmed = value.trim();
+  const match = trimmed.match(/^(\d{1,2}):([0-5]\d)$/);
+  const compactMatch = trimmed.match(/^(\d{2})([0-5]\d)$/);
+  if (compactMatch) {
+    const hour = Number(compactMatch[1]);
+    if (hour > 23) return null;
+    return `${compactMatch[1]}:${compactMatch[2]}`;
+  }
   if (!match) return null;
   const hour = Number(match[1]);
   if (hour > 23) return null;
   return `${String(hour).padStart(2, "0")}:${match[2]}`;
+}
+
+export function formatDateInputValue(value: string | null, now = new Date()): string {
+  if (!value) return "";
+  const normalized = parseDateInput(value, now);
+  if (!normalized) return value;
+  const [year, month, day] = normalized.split("-");
+  return Number(year) === now.getFullYear() ? `${month}${day}` : `${year}${month}${day}`;
+}
+
+export function formatTimeInputValue(value: string | null): string {
+  if (!value) return "";
+  const normalized = parseTimeInput(value);
+  return normalized ? normalized.replace(":", "") : value;
 }
 
 export function combineLocalDateTime(dateValue: string | null, timeValue: string | null): Date | null {

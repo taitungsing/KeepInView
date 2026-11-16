@@ -29,6 +29,10 @@
 
 本轮不新增持久化 key，不改变字段名称或删除策略。输入解析只向现有 `occurDate`、`occurTime`、`text` 和 `symbolValue` 字段写入规范化值。Android 原生模块只读取 JS 投影 payload，不成为事项数据源。
 
+### CHANGE-009 数据策略
+
+本轮不新增持久化 key，不改变 `TodoItem` 字段或 AsyncStorage schema 版本。日期输入层接受默认 `MMDD` 和可选 `YYYYMMDD`，时刻输入层接受 `HHmm`；写入前统一规范化为 `occurDate=YYYY-MM-DD`、`occurTime=HH:mm`。已有 v2 数据无需迁移。
+
 ## 3. 正式数据库表登记
 
 ### 表：`users`（starter 保留表，非产品事项数据）
@@ -45,3 +49,4 @@
 | 日期 | 模式 | 变更内容 | 类型来源 | 验证结果 | 风险与回滚 |
 |---|---|---|---|---|---|
 | 2026-11-17 | 本地存储 | 登记 CHANGE-008 对现有事项字段的解析与符号映射变化；无新增 key | `lib/reminder/types.ts`、`hooks/use-reminder-store.ts` | `pnpm check`、`pnpm test` | 旧 symbol label 兼容；回滚代码不删除本地数据 |
+| 2026-11-17 | 本地存储 | CHANGE-009 仅改变日期/时刻输入展示与校验；内部字段和 schema 版本不变 | `lib/reminder/rules.ts`、`components/edit-reminder-sheet.tsx` | `pnpm check`、`pnpm test` | 兼容旧 `YYYY-MM-DD`/`HH:mm` 数据；回滚不删除本地数据 |
