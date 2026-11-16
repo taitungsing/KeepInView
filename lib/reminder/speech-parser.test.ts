@@ -13,16 +13,21 @@ describe("parseSpeechTranscript", () => {
     });
   });
 
-  it("defaults time-only input to today or tomorrow", () => {
-    expect(parseSpeechTranscript("9点 买票", now)).toMatchObject({
+  it("supports relative dates and half-hour expressions", () => {
+    expect(parseSpeechTranscript("明天上午8点半，东方荟湾上课", now)).toMatchObject({
       parsedDate: "2026-11-21",
+      parsedTime: "08:30",
+      parsedText: "东方荟湾上课",
+      parseWarnings: [],
+    });
+  });
+
+  it("keeps a time-only input date empty so the user can choose it", () => {
+    expect(parseSpeechTranscript("9点 买票", now)).toMatchObject({
+      parsedDate: null,
       parsedTime: "09:00",
       parsedText: "买票",
-    });
-    expect(parseSpeechTranscript("18点 参加会议", now)).toMatchObject({
-      parsedDate: "2026-11-20",
-      parsedTime: "18:00",
-      parsedText: "参加会议",
+      parseWarnings: ["已识别时刻，请补充发生日期后才会形成完整的定时提醒"],
     });
   });
 

@@ -6,7 +6,7 @@
 - 实现环境：Manus Cloud Mobile
 - 技术栈：Expo Router + React Native + TypeScript + NativeWind；后续按需接入 Android/iOS 原生适配
 - 数据边界：事项、设置和本地资源优先存储在设备端；不创建 App 自有账号、不做事项云同步、不上传自定义图片；托管 starter 的服务层只保留模板能力，不作为产品事项数据源
-- 当前切片：`CHANGE-007`
+- 当前切片：`CHANGE-008`
 
 ## 产品范围保留
 
@@ -67,7 +67,7 @@ CHANGE-004 已实现本机通知的共享调度层、通知正文隐私投影、
 4. `CHANGE-004`：本地通知调度、声音/震动设置、阈值变更重建和系统权限反馈。
 5. `CHANGE-005`：Android WallpaperManager、锁屏展示/通知适配器及真实应用结果状态；Cloud Web/Expo Go 只验证共享代码和降级提示。
 6. `CHANGE-006`：iOS WidgetKit、通知、生成锁屏图及手动设置引导；补充原生构建验收。
-7. `CHANGE-007`：自定义图片选择、裁切、安全区、对比度保护和本机资源生命周期；当前实施中。
+7. `CHANGE-007`：自定义图片选择、裁切、安全区、对比度保护和本机资源生命周期；已完成。
 8. `CHANGE-008`：跨平台回归、隐私说明、可访问性、错误恢复和 Android/iOS 构建交付。
 
 ## 本轮完成定义

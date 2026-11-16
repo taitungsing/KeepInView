@@ -1,4 +1,5 @@
 import { formatOccurrenceFromNow, getColorStage, stageColors } from "./rules";
+import { getReminderSymbol } from "./symbols";
 import type { DisplaySettings, TodoItem } from "./types";
 
 interface NativeLockRemindIos {
@@ -44,7 +45,12 @@ export function createIosLockScreenPayload(items: TodoItem[], settings: DisplayS
       .map((item) => ({
         id: item.id,
         text: settings.displayMode === "SYMBOL" ? "" : item.text,
-        symbol: settings.displayMode === "TEXT" ? "" : item.symbolValue,
+        symbol:
+          settings.displayMode === "TEXT"
+            ? ""
+            : item.symbolType === "textBadge"
+              ? item.symbolValue
+              : getReminderSymbol(item.symbolValue, item.symbolType).label,
         time: formatOccurrenceFromNow(item, now),
         statusColor: stageColors[getColorStage(item, now)].solid,
       })),

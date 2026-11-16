@@ -3,6 +3,7 @@ import * as ImagePicker from "expo-image-picker";
 import { useEffect, useMemo, useState } from "react";
 import {
   Image,
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -23,6 +24,7 @@ import { applyAndroidLockScreen } from "@/lib/reminder/android-wallpaper";
 import { CUSTOM_BACKGROUND_ID, persistCustomBackground, removeCustomBackground } from "@/lib/reminder/custom-background";
 import { prepareIosLockScreen } from "@/lib/reminder/ios-lock-screen";
 import { getColorStage, stageColors } from "@/lib/reminder/rules";
+import { parseSpeechTranscript } from "@/lib/reminder/speech-parser";
 import type { DisplayMode, TodoItem } from "@/lib/reminder/types";
 
 const MODES: { id: DisplayMode; label: string; short: string }[] = [
@@ -55,10 +57,21 @@ function ReminderHome() {
   const [iosBusy, setIosBusy] = useState(false);
   const [iosGuideVisible, setIosGuideVisible] = useState(false);
   const [iosGuideMessage, setIosGuideMessage] = useState("先生成一张适合锁屏的提醒图片。");
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
 
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 60_000);
     return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    if (Platform.OS === "web") return;
+    const show = Keyboard.addListener("keyboardDidShow", (event) => setKeyboardHeight(event.endCoordinates.height));
+    const hide = Keyboard.addListener("keyboardDidHide", () => setKeyboardHeight(0));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
   }, []);
 
   const currentItem = store.activeItems[0] ?? null;
@@ -78,10 +91,11 @@ function ReminderHome() {
   );
 
   async function saveQuickText() {
+    const draft = parseSpeechTranscript(quickText, new Date());
     const saved = await store.addItem({
-      text: quickText,
-      occurDate: null,
-      occurTime: null,
+      text: draft.parsedText || quickText,
+      occurDate: draft.parsedDate,
+      occurTime: draft.parsedTime,
       isImportant: false,
       isUrgent: false,
       symbolType: "emoji",
@@ -93,7 +107,7 @@ function ReminderHome() {
       return;
     }
     setQuickText("");
-    setFeedback("已留在列表里");
+    setFeedback(draft.parseWarnings.length > 0 ? `${draft.parseWarnings[0]}，事项已保存。` : "已识别日期和时刻并保存");
   }
 
   async function chooseCustomBackground() {
@@ -500,7 +514,10 @@ function ReminderHome() {
           </View>
         </ScrollView>
 
-        <View className="absolute inset-x-0 bottom-0 border-t border-[#E2DED2] bg-[#F4F1EA] px-5 pb-3 pt-3">
+        <View
+          className="absolute inset-x-0 border-t border-[#E2DED2] bg-[#F4F1EA] px-5 pb-3 pt-3"
+          style={{ bottom: keyboardHeight }}
+        >
           <View className="flex-row items-center rounded-[22px] border border-[#D9D8CC] bg-[#FFFCF6] px-3 py-2">
             <TextInput
               value={quickText}

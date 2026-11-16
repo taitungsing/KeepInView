@@ -1,4 +1,5 @@
 import { combineLocalDateTime, getLocalDateString, parseTimeInput } from "./rules";
+import { getReminderSymbol } from "./symbols";
 import type { DisplayMode, TodoItem } from "./types";
 
 export interface NotificationOccurrence {
@@ -29,7 +30,7 @@ export function getFutureNotificationOccurrences(item: Pick<TodoItem, "occurDate
 }
 
 export function buildNotificationBody(item: Pick<TodoItem, "text" | "symbolType" | "symbolValue">, displayMode: DisplayMode): string {
-  const symbol = item.symbolValue.trim();
+  const symbol = item.symbolType === "textBadge" ? item.symbolValue.trim() : getReminderSymbol(item.symbolValue, item.symbolType).label;
   if (displayMode === "SYMBOL") return symbol;
   if (displayMode === "TEXT") return item.text.trim();
   return `${symbol}  ${item.text.trim()}`;

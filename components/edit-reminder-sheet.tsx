@@ -61,6 +61,13 @@ export function EditReminderSheet({
     if (draft.parsedTime) setOccurTime(draft.parsedTime);
     setError(draft.parseWarnings[0] ?? null);
   }, []);
+  const handleTextChange = useCallback((value: string) => {
+    const draft = parseSpeechTranscript(value, new Date());
+    setText(draft.parsedDate || draft.parsedTime ? draft.parsedText : value);
+    if (draft.parsedDate) setOccurDate(draft.parsedDate);
+    if (draft.parsedTime) setOccurTime(draft.parsedTime);
+    if (draft.parsedDate || draft.parsedTime) setError(draft.parseWarnings[0] ?? null);
+  }, []);
   const speech = useSpeechRecognition(applySpeechTranscript);
   const startSpeech = speech.start;
 
@@ -163,7 +170,7 @@ export function EditReminderSheet({
               <TextInput
                 autoFocus={!item}
                 value={text}
-                onChangeText={setText}
+                onChangeText={handleTextChange}
                 placeholder="例如：提醒我关灯"
                 placeholderTextColor="#A5AAA3"
                 multiline
@@ -216,18 +223,32 @@ export function EditReminderSheet({
             </View>
             <Text className="mt-2 text-[11px] text-[#89938C]">只有日期或只有时刻时，不会形成完整的定时提醒；留空表示不设时间。</Text>
 
-            <Pressable
-              onPress={toggleRepeatDaily}
-              className={`mt-4 flex-row items-center justify-between rounded-2xl border px-4 py-3 ${repeatDaily ? "border-[#6FA77A] bg-[#E5F0E5]" : "border-[#E2DED2] bg-[#F6F2E9]"}`}
-            >
-              <View>
-                <Text className="text-[13px] font-bold text-[#17302D]">每日重复</Text>
-                <Text className="mt-1 text-[11px] text-[#758078]">每天在相同时刻继续提醒</Text>
-              </View>
-              <View className={`h-7 w-12 justify-center rounded-full px-1 ${repeatDaily ? "items-end bg-[#6FA77A]" : "items-start bg-[#C9CEC6]"}`}>
-                <View className="h-5 w-5 rounded-full bg-[#FFFCF6]" />
-              </View>
-            </Pressable>
+            <View className="mt-4 flex-row gap-2">
+              <Pressable
+                onPress={toggleRepeatDaily}
+                accessibilityRole="switch"
+                accessibilityState={{ checked: repeatDaily }}
+                className={`flex-1 rounded-2xl border px-2 py-3 ${repeatDaily ? "border-[#6FA77A] bg-[#E5F0E5]" : "border-[#E2DED2] bg-[#F6F2E9]"}`}
+              >
+                <Text className="text-center text-[12px] font-bold text-[#17302D]">每日重复</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => setIsImportant((value) => !value)}
+                accessibilityRole="switch"
+                accessibilityState={{ checked: isImportant }}
+                className={`flex-1 rounded-2xl border px-2 py-3 ${isImportant ? "border-[#C79C4A] bg-[#F7EFD9]" : "border-[#E2DED2] bg-[#F6F2E9]"}`}
+              >
+                <Text className="text-center text-[12px] font-semibold text-[#6D654E]">{isImportant ? "已标重要" : "标记重要"}</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => setIsUrgent((value) => !value)}
+                accessibilityRole="switch"
+                accessibilityState={{ checked: isUrgent }}
+                className={`flex-1 rounded-2xl border px-2 py-3 ${isUrgent ? "border-[#C96857] bg-[#F8E4DF]" : "border-[#E2DED2] bg-[#F6F2E9]"}`}
+              >
+                <Text className="text-center text-[12px] font-semibold text-[#81564D]">{isUrgent ? "已标紧急" : "标记紧急"}</Text>
+              </Pressable>
+            </View>
 
             <Text className="mb-2 mt-5 text-[12px] font-semibold text-[#6F7C75]">代表符号</Text>
             <View className="mb-3 flex-row flex-wrap gap-2">
@@ -251,13 +272,13 @@ export function EditReminderSheet({
             </View>
             <View className="flex-row flex-wrap gap-2">
               {visibleSymbols.map((symbol) => {
-                const selected = symbolType === "emoji" && symbolValue === symbol.label;
+                const selected = symbolType === "emoji" && (symbolValue === symbol.id || symbolValue === symbol.label);
                 return (
                   <Pressable
                     key={symbol.id}
                     onPress={() => {
                       setSymbolType("emoji");
-                      setSymbolValue(symbol.label);
+                      setSymbolValue(symbol.id);
                     }}
                     accessibilityLabel={`选择${symbol.hint}符号`}
                     style={({ pressed }) => ({
@@ -296,20 +317,6 @@ export function EditReminderSheet({
               />
             </View>
 
-            <View className="mt-5 flex-row gap-2">
-              <Pressable
-                onPress={() => setIsImportant((value) => !value)}
-                className={`flex-1 rounded-2xl border px-4 py-3 ${isImportant ? "border-[#C79C4A] bg-[#F7EFD9]" : "border-[#E2DED2] bg-[#F6F2E9]"}`}
-              >
-                <Text className="text-center text-[13px] font-semibold text-[#6D654E]">{isImportant ? "★ 已标重要" : "☆ 标记重要"}</Text>
-              </Pressable>
-              <Pressable
-                onPress={() => setIsUrgent((value) => !value)}
-                className={`flex-1 rounded-2xl border px-4 py-3 ${isUrgent ? "border-[#C96857] bg-[#F8E4DF]" : "border-[#E2DED2] bg-[#F6F2E9]"}`}
-              >
-                <Text className="text-center text-[13px] font-semibold text-[#81564D]">{isUrgent ? "! 已标紧急" : "! 标记紧急"}</Text>
-              </Pressable>
-            </View>
             {error ? <Text className="mt-3 text-[12px] leading-5 text-[#C96857]">{error}</Text> : null}
             <Pressable
               onPress={() => void handleSave()}

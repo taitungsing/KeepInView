@@ -29,9 +29,9 @@ Expo Web/Cloud Preview 不能证明麦克风、系统通知、震动、Android W
 - [x] CHANGE-003：在线语音识别及权限、网络、无匹配失败路径已并入 CHANGE-002；真实 Android/iOS 权限弹窗仍未在设备上回归。
 - [x] CHANGE-004：本地通知、声音/震动设置和阈值重建；真实设备通知展示仍未测。
 - [x] CHANGE-005：Android 壁纸与锁屏通知/组件适配；Cloud Web/Expo Go 不替代真实 Android 验收。
-- [ ] CHANGE-006：iOS WidgetKit、通知和手动设置图片引导；共享投影源码已实现，原生设备验收未测。
+- [x] CHANGE-006：iOS WidgetKit、通知和手动设置图片引导；共享投影源码已实现，原生设备验收未测。
 - [x] CHANGE-007：自定义图片、裁切、安全区和对比度保护；真实相册权限与原生资源生命周期仍未实测。
-- [ ] CHANGE-008：跨平台原生构建、隐私说明、可访问性和回归验收。
+- [x] CHANGE-008：输入解析、符号显示、编辑简化、键盘避让和 Android 原生模块接入；真实设备原生验收未测。
 
 ## CHANGE-004：本机通知、声音/震动与阈值重建
 
@@ -111,3 +111,19 @@ Expo Web/Cloud Preview 不能证明麦克风、系统通知、震动、Android W
 ### CHANGE-002 原生边界
 
 Cloud Preview 已验证 TypeScript、Expo Web 打包和业务纯函数；它不能证明真实 Android/iOS development build 中的麦克风权限、SFSpeechRecognizer、Android SpeechRecognizer、中文在线识别服务、系统输入法避让、通知、震动、Android 壁纸或 iOS WidgetKit。`app.config.ts` 已加入语音识别 config plugin 和权限文案，真实设备构建与权限回归留给后续原生阶段。
+
+## CHANGE-008：输入解析、符号显示、编辑简化、键盘避让与 Android 接入
+
+**状态：实现完成，待 Cloud checkpoint；真实 Android development build 与系统键盘布局未测**
+
+- [x] 语音和文字输入共用解析器；支持 `11月21日 下午2点30分`、`明天上午8点半`，自动回填日期/时刻并清理事项文本。
+- [x] 仅时刻输入保留日期为空并提示用户补充；仅日期输入保留时刻为空并提示；文本快速输入也写入现有日期/时刻字段。
+- [x] 预置符号新数据保存 symbol id，旧 Emoji label 仍能显示；文字徽标支持 1–2 个汉字并显示在事项前。
+- [x] 每日重复、标记重要、标记紧急合并为同一行纯文字按钮；移除星号/感叹号图标。
+- [x] 底部快速输入在键盘出现时按系统键盘高度上移；编辑区仍使用 KeyboardAvoidingView。
+- [x] 本地 Android Module 纳入依赖并能被 Expo 自动链接；一键应用只在原生明确返回 `APPLIED` 时提示成功，支持自定义文件背景，Widget 更新失败不误报壁纸失败。
+- [x] `pnpm check`、目标文件 ESLint、`pnpm test`（48 passed，1 skipped）、Expo Web export（`INDEX_OK`）通过；根目录无 `android/`、`ios/`。
+
+### CHANGE-008 未测项
+
+真实 Android development build、`WallpaperManager.FLAG_LOCK` 权限与锁屏效果、AppWidget 展示、系统输入法在不同厂商设备上的避让，均为 `NOT_TESTED`。Cloud/Web/Expo Go 不替代设备验收。

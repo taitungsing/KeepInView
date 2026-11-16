@@ -1,4 +1,5 @@
 import { formatOccurrenceFromNow, getColorStage, stageColors } from "./rules";
+import { getReminderSymbol } from "./symbols";
 import type { DisplaySettings, TodoItem } from "./types";
 
 interface NativeLockRemindAndroid {
@@ -39,13 +40,14 @@ function getPlatformOS(): string {
 export function createAndroidWallpaperPayload(items: TodoItem[], settings: DisplaySettings, now = new Date()) {
   return {
     backgroundId: settings.backgroundId,
+    backgroundUri: settings.customBackgroundUri,
     displayMode: settings.displayMode,
     items: items
       .filter((item) => item.status === "ACTIVE")
       .map((item) => ({
         id: item.id,
         text: item.text,
-        symbol: item.symbolValue,
+        symbol: item.symbolType === "textBadge" ? item.symbolValue : getReminderSymbol(item.symbolValue, item.symbolType).label,
         time: formatOccurrenceFromNow(item, now),
         statusColor: stageColors[getColorStage(item, now)].solid,
       })),
@@ -66,12 +68,16 @@ export async function applyAndroidLockScreen(items: TodoItem[], settings: Displa
   const nativeModule = getNativeModule();
   if (getPlatformOS() !== "android") return { status: "NOT_ANDROID", message: "锁屏壁纸一键设置仅支持 Android。" };
   if (!nativeModule) return { status: "UNAVAILABLE", message: "当前运行环境没有 Android 原生模块，请使用 Android development build。" };
+  if (!nativeModule.isAvailable()) return { status: "UNAVAILABLE", message: "Android 原生模块尚未准备好，请重新打开 development build。" };
   try {
     const result = await nativeModule.applyLockScreenWallpaper(createAndroidWallpaperPayload(items, settings));
-    await nativeModule.updateLockScreenWidget({ widgetText: buildAndroidWidgetText(items, settings) });
-    return result.status === "APPLIED"
-      ? { status: "APPLIED", message: "已生成并设置 Android 锁屏壁纸，同时更新了小组件内容。" }
-      : { status: "FAILED", message: "Android 锁屏壁纸没有应用成功，请检查系统权限。" };
+    if (result.status !== "APPLIED") return { status: "FAILED", message: "Android 锁屏壁纸没有应用成功，请检查系统权限。" };
+    try {
+      await nativeModule.updateLockScreenWidget({ widgetText: buildAndroidWidgetText(items, settings) });
+      return { status: "APPLIED", message: "已生成并设置 Android 锁屏壁纸，同时更新了小组件内容。" };
+    } catch {
+      return { status: "APPLIED", message: "Android 锁屏壁纸已应用；小组件暂未更新，可稍后重试。" };
+    }
   } catch {
     return { status: "FAILED", message: "Android 原生壁纸设置失败，提醒通知仍然可以继续使用。" };
   }

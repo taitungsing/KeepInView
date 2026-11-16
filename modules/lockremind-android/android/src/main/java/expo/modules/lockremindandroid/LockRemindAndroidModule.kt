@@ -2,6 +2,7 @@ package expo.modules.lockremindandroid
 
 import android.app.WallpaperManager
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -57,8 +58,11 @@ class LockRemindAndroidModule : Module() {
     val canvas = Canvas(bitmap)
     val backgroundId = payload["backgroundId"] as? String ?: "mist-lines"
     val displayMode = payload["displayMode"] as? String ?: "TEXT_SYMBOL"
-    canvas.drawColor(backgroundColor(backgroundId))
-    drawAbstractLines(canvas, backgroundId, width, height)
+    val backgroundUri = payload["backgroundUri"] as? String
+    if (!drawCustomBackground(canvas, backgroundUri, width, height)) {
+      canvas.drawColor(backgroundColor(backgroundId))
+      drawAbstractLines(canvas, backgroundId, width, height)
+    }
 
     val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply {
       color = Color.parseColor(if (backgroundId == "night-orbit") "#FFF9EA" else "#17302D")
@@ -109,6 +113,19 @@ class LockRemindAndroidModule : Module() {
     "paper-garden" -> Color.rgb(237, 225, 207)
     "paper-contours" -> Color.rgb(231, 239, 232)
     else -> Color.rgb(232, 228, 217)
+  }
+
+  private fun drawCustomBackground(canvas: Canvas, uri: String?, width: Int, height: Int): Boolean {
+    if (uri.isNullOrBlank()) return false
+    val bitmap = BitmapFactory.decodeFile(uri.removePrefix("file://")) ?: return false
+    canvas.drawBitmap(
+      bitmap,
+      null,
+      RectF(0f, 0f, width.toFloat(), height.toFloat()),
+      Paint(Paint.ANTI_ALIAS_FLAG),
+    )
+    bitmap.recycle()
+    return true
   }
 
   private fun drawAbstractLines(canvas: Canvas, id: String, width: Int, height: Int) {

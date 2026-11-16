@@ -31,7 +31,11 @@ export const SYMBOL_CATEGORIES = ["社交", "工作", "交通", "学习", "生�
 
 export function getReminderSymbol(value: string, type?: SymbolType): ReminderSymbol {
   return (
-    REMINDER_SYMBOLS.find((symbol) => symbol.id === value && (!type || symbol.type === type)) ??
-    REMINDER_SYMBOLS.find((symbol) => symbol.id === "dot")!
+    REMINDER_SYMBOLS.find(
+      (symbol) => (symbol.id === value || symbol.label === value) && (!type || symbol.type === type),
+    ) ??
+    (value.trim()
+      ? { id: "legacy", label: value, type: type ?? "emoji", category: "其他", hint: "自定义符号" }
+      : REMINDER_SYMBOLS.find((symbol) => symbol.id === "dot")!)
   );
 }

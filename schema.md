@@ -1,0 +1,47 @@
+# Schema Registry（项目数据模型唯一事实来源）
+
+## 1. 技术栈侦测登记
+
+- 最后侦测日期：2026-11-17
+- 数据模式：多模式；产品事项使用纯本地 AsyncStorage，starter 服务保留 Drizzle/MySQL 用户表
+- 数据库引擎与版本：MySQL（starter 配置；本轮未新增或修改数据库表）
+- ORM / SDK：Drizzle ORM `drizzle-orm`，版本以 `package.json` 为准
+- 真实数据库 Schema：`drizzle/schema.ts`
+- Migration 目录与命令：starter Drizzle migration；`pnpm db:push`
+- 产品事项权威来源：设备端 AsyncStorage，不读写产品后端数据库
+- 侦测证据：`hooks/use-reminder-store.ts`、`drizzle/schema.ts`、`package.json`
+
+## 2. 纯本地存储登记
+
+| 数据实体/Key | TypeScript 类型来源 | 存储来源 | Schema 版本 | 迁移策略 | 异常捕获与降级 |
+|---|---|---|---|---|---|
+| `lockremind.todo-items.v2` | `lib/reminder/types.ts` → `TodoItem[]` | React Native AsyncStorage JSON | v2 | `migrateItem()` 兼容 `occurAt`、旧 `symbolId`/label 和缺失字段 | 加载失败显示错误并提供重新读取 |
+| `lockremind.display-settings.v1` | `lib/reminder/types.ts` → `DisplaySettings` | React Native AsyncStorage JSON | v1 | 与 `DEFAULT_DISPLAY_SETTINGS` 合并，兼容缺失设置 | 加载失败回退默认设置 |
+| 自定义背景文件 | `DisplaySettings.customBackgroundUri` | Expo FileSystem 文档目录 | 本地资源 v1 | 选择时复制；移除时删除；旧 URI 继续可预览 | 复制/读取失败保留内置背景 |
+
+### TodoItem 字段
+
+`id`、`text`、`occurDate`、`occurTime`、`isImportant`、`isUrgent`、`symbolType`、`symbolValue`、`repeatDaily`、`lastCompletedDate`、`status`、`createdAt`、`updatedAt`、`completedAt`。
+
+`symbolValue` 新数据优先保存预置符号 id；读取时兼容历史 Emoji label；`textBadge` 保存 1–2 个汉字。
+
+### CHANGE-008 数据策略
+
+本轮不新增持久化 key，不改变字段名称或删除策略。输入解析只向现有 `occurDate`、`occurTime`、`text` 和 `symbolValue` 字段写入规范化值。Android 原生模块只读取 JS 投影 payload，不成为事项数据源。
+
+## 3. 正式数据库表登记
+
+### 表：`users`（starter 保留表，非产品事项数据）
+
+- 真实来源：`drizzle/schema.ts`
+- 应用层模型：`User`
+- 用途：starter OAuth 用户资料；本产品不把提醒内容写入此表
+- RLS：不适用（MySQL）
+- 关联关系：当前无产品事项关联
+- 字段事实：`id` 自增主键、`openId` 唯一非空、`name`、`email`、`loginMethod`、`role`、`createdAt`、`updatedAt`、`lastSignedIn`
+
+## 4. 变更日志
+
+| 日期 | 模式 | 变更内容 | 类型来源 | 验证结果 | 风险与回滚 |
+|---|---|---|---|---|---|
+| 2026-11-17 | 本地存储 | 登记 CHANGE-008 对现有事项字段的解析与符号映射变化；无新增 key | `lib/reminder/types.ts`、`hooks/use-reminder-store.ts` | `pnpm check`、`pnpm test` | 旧 symbol label 兼容；回滚代码不删除本地数据 |
