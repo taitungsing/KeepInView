@@ -1,7 +1,7 @@
 
 ## CHANGE-010：v0.8 APK 反馈修复
 
-**状态：实施完成，待 Cloud checkpoint；真实 Pixel APK 未回归**
+**状态：已完成，Cloud checkpoint `ee9e7e4`；真实 Pixel APK 未回归**
 
 - [x] 解析器清理“点钟/点半”等口语时间后缀，保留事项文本；保存统一截取前 10 个 Unicode 字符。
 - [x] 日期与时刻输入旁增加 `MMDD`、`HHmm` 提示；编辑和快速输入保持单行短提醒布局。

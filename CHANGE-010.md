@@ -1,7 +1,7 @@
 # CHANGE-010：v0.8 APK 反馈修复
 
 - **基线**：`SPEC-lockscreen-reminder-wallpaper v0.8`
-- **状态**：实施中
+- **状态**：已完成，Cloud checkpoint `ee9e7e4`
 - **目标**：修复 v0.8 已确认的 11 项 APK 反馈，分为解析/符号、首页预览/同步开关、编辑键盘/背景/Android 调用链三组。
 
 ## 只做
