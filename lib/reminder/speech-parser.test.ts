@@ -22,6 +22,15 @@ describe("parseSpeechTranscript", () => {
     });
   });
 
+  it("removes the spoken clock suffix without deleting the matter text", () => {
+    expect(parseSpeechTranscript("明天早上7点钟起床", now)).toMatchObject({
+      parsedDate: "2026-11-21",
+      parsedTime: "07:00",
+      parsedText: "起床",
+      parseWarnings: [],
+    });
+  });
+
   it("keeps a time-only input date empty so the user can choose it", () => {
     expect(parseSpeechTranscript("9点 买票", now)).toMatchObject({
       parsedDate: null,

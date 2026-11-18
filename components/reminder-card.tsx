@@ -7,22 +7,34 @@ import type { ColorStage, TodoItem } from "@/lib/reminder/types";
 interface ReminderCardProps {
   item: TodoItem;
   stage: ColorStage;
-  onComplete: () => void;
+  onToggleSync: () => void;
   onPress: () => void;
-  onDelete: () => void;
+  onMore: () => void;
 }
 
-export function ReminderCard({ item, stage, onComplete, onPress, onDelete }: ReminderCardProps) {
+function Flag({ label, active, color, soft }: { label: string; active: boolean; color: string; soft: string }) {
+  if (!active) return null;
+  return (
+    <View className="rounded-full px-2 py-1" style={{ backgroundColor: soft }}>
+      <Text className="text-[10px] font-bold" style={{ color }}>
+        {label}
+      </Text>
+    </View>
+  );
+}
+
+export function ReminderCard({ item, stage, onToggleSync, onPress, onMore }: ReminderCardProps) {
   const color = stageColors[stage];
+  const showOnLockScreen = item.showOnLockScreen !== false;
   const symbol = item.symbolType === "textBadge" ? item.symbolValue : getReminderSymbol(item.symbolValue).label;
 
   return (
     <Pressable
       onPress={onPress}
       style={({ pressed }) => ({
-        opacity: pressed ? 0.88 : 1,
+        opacity: pressed ? 0.88 : showOnLockScreen ? 1 : 0.72,
         backgroundColor: "#FFFCF6",
-        borderColor: "#E2DED2",
+        borderColor: showOnLockScreen ? "#E2DED2" : "#C9CEC6",
         borderWidth: 1,
         borderRadius: 24,
         padding: 16,
@@ -46,55 +58,44 @@ export function ReminderCard({ item, stage, onComplete, onPress, onDelete }: Rem
         </View>
         <View className="flex-1 pr-2">
           <View className="flex-row items-center">
-            <Text className="flex-1 text-[16px] font-semibold leading-6" style={{ color: "#17302D" }} numberOfLines={2}>
+            <Text className="flex-1 text-[16px] font-semibold leading-6" style={{ color: "#17302D" }} numberOfLines={1}>
               {item.text}
             </Text>
-            {item.isUrgent ? (
-              <View className="ml-2 rounded-full px-2 py-1" style={{ backgroundColor: "#F8E4DF" }}>
-                <Text className="text-[10px] font-bold" style={{ color: "#C96857" }}>
-                  紧急
-                </Text>
-              </View>
-            ) : null}
           </View>
           <View className="mt-2 flex-row items-center">
             <View className="mr-2 h-2 w-2 rounded-full" style={{ backgroundColor: color.solid }} />
-            <Text className="flex-1 text-[12px]" style={{ color: "#68766F" }}>
+            <Text className="flex-1 text-[12px]" style={{ color: "#68766F" }} numberOfLines={1}>
               {formatOccurrence(item)} · {color.label}
               {item.repeatDaily ? " · 每日" : ""}
             </Text>
-            {item.isImportant ? (
-              <Text className="ml-2 text-[12px] font-semibold" style={{ color: "#B8862F" }}>
-                · 重要
-              </Text>
-            ) : null}
+          </View>
+          <View className="mt-2 flex-row items-center gap-2">
+            <Flag label="重要" active={item.isImportant} color="#B8862F" soft="#F7EFD9" />
+            <Flag label="紧急" active={item.isUrgent} color="#C96857" soft="#F8E4DF" />
           </View>
         </View>
         <View className="items-end">
           <Pressable
-            accessibilityLabel="完成事项"
-            onPress={onComplete}
+            accessibilityRole="switch"
+            accessibilityLabel={showOnLockScreen ? "已同步到锁屏，点击关闭" : "未同步到锁屏，点击开启"}
+            accessibilityState={{ checked: showOnLockScreen }}
+            onPress={onToggleSync}
             hitSlop={10}
             style={({ pressed }) => ({
               opacity: pressed ? 0.55 : 1,
-              height: 30,
-              width: 30,
+              height: 34,
+              width: 34,
               alignItems: "center",
               justifyContent: "center",
-              borderRadius: 15,
+              borderRadius: 17,
               borderWidth: 1,
-              borderColor: color.solid,
-              backgroundColor: "#FFFCF6",
+              borderColor: showOnLockScreen ? color.solid : "#AEB7B0",
+              backgroundColor: showOnLockScreen ? "#FFFCF6" : "#E9ECEA",
             })}
           >
-            <Ionicons name="checkmark" size={17} color={color.solid} />
+            <Ionicons name={showOnLockScreen ? "checkmark" : "remove"} size={17} color={showOnLockScreen ? color.solid : "#8D9591"} />
           </Pressable>
-          <Pressable
-            accessibilityLabel="打开事项更多操作"
-            onPress={onDelete}
-            hitSlop={10}
-            style={({ pressed }) => ({ opacity: pressed ? 0.55 : 1, marginTop: 14 })}
-          >
+          <Pressable accessibilityLabel="打开事项完成或删除操作" onPress={onMore} hitSlop={10} style={({ pressed }) => ({ opacity: pressed ? 0.55 : 1, marginTop: 14 })}>
             <Ionicons name="ellipsis-horizontal" size={18} color="#95A09A" />
           </Pressable>
         </View>

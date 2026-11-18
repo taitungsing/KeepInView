@@ -4,7 +4,7 @@ import type { SpeechParseDraft } from "./types";
 const DATE_PATTERN = /(?:(\d{4})\s*年\s*)?(\d{1,2})\s*月\s*(\d{1,2})\s*日?/g;
 const SLASH_DATE_PATTERN = /(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/g;
 const RELATIVE_DATE_PATTERN = /(今天|明天|后天)/g;
-const TIME_PATTERN = /(凌晨|早上|上午|中午|下午|晚上|傍晚)?\s*(\d{1,2})\s*(?:点|时|:|：)\s*(半|(\d{1,2})\s*分?)?/g;
+const TIME_PATTERN = /(凌晨|早上|上午|中午|下午|晚上|傍晚)?\s*(\d{1,2})\s*(?:点|时|:|：)\s*(半|(\d{1,2})\s*分?)?\s*钟?/g;
 
 function addDays(date: Date, days: number): Date {
   const result = new Date(date);

@@ -21,7 +21,7 @@
 
 ### TodoItem 字段
 
-`id`、`text`、`occurDate`、`occurTime`、`isImportant`、`isUrgent`、`symbolType`、`symbolValue`、`repeatDaily`、`lastCompletedDate`、`status`、`createdAt`、`updatedAt`、`completedAt`。
+`id`、`text`、`occurDate`、`occurTime`、`isImportant`、`isUrgent`、`symbolType`、`symbolValue`、`repeatDaily`、`showOnLockScreen`、`lastCompletedDate`、`status`、`createdAt`、`updatedAt`、`completedAt`。
 
 `symbolValue` 新数据优先保存预置符号 id；读取时兼容历史 Emoji label；`textBadge` 保存 1–2 个汉字。
 
@@ -32,6 +32,10 @@
 ### CHANGE-009 数据策略
 
 本轮不新增持久化 key，不改变 `TodoItem` 字段或 AsyncStorage schema 版本。日期输入层接受默认 `MMDD` 和可选 `YYYYMMDD`，时刻输入层接受 `HHmm`；写入前统一规范化为 `occurDate=YYYY-MM-DD`、`occurTime=HH:mm`。已有 v2 数据无需迁移。
+
+### CHANGE-010 数据策略
+
+在既有 `lockremind.todo-items.v2` JSON 中加入兼容字段 `showOnLockScreen`；旧记录缺失时由 `migrateItem()` 解释为 `true`。关闭只影响通知与锁屏/原生投影，不改变事项的 ACTIVE 状态。保存入口使用 `truncateReminderText()` 取前 10 个 Unicode 字符；日期与时刻仍保存为内部规范化值。
 
 ## 3. 正式数据库表登记
 
@@ -50,3 +54,4 @@
 |---|---|---|---|---|---|
 | 2026-11-17 | 本地存储 | 登记 CHANGE-008 对现有事项字段的解析与符号映射变化；无新增 key | `lib/reminder/types.ts`、`hooks/use-reminder-store.ts` | `pnpm check`、`pnpm test` | 旧 symbol label 兼容；回滚代码不删除本地数据 |
 | 2026-11-17 | 本地存储 | CHANGE-009 仅改变日期/时刻输入展示与校验；内部字段和 schema 版本不变 | `lib/reminder/rules.ts`、`components/edit-reminder-sheet.tsx` | `pnpm check`、`pnpm test` | 兼容旧 `YYYY-MM-DD`/`HH:mm` 数据；回滚不删除本地数据 |
+| 2026-11-18 | 本地存储 | CHANGE-010 增加 `showOnLockScreen` 兼容字段和 10 字短提醒保存规则；无新 key | `lib/reminder/types.ts`、`hooks/use-reminder-store.ts`、`lib/reminder/rules.ts` | 待本轮最终检查 | 旧记录默认开启；回滚代码不删除本地数据 |

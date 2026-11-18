@@ -147,6 +147,10 @@ export function isValidBadge(value: string): boolean {
   return /^[\u3400-\u9fff]{1,2}$/.test(value.trim());
 }
 
+export function truncateReminderText(value: string, limit = 10): string {
+  return Array.from(value.trim()).slice(0, limit).join("");
+}
+
 export function createId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }

@@ -2,11 +2,11 @@
 
 ## 基线
 
-- 产品规格：`SPEC-lockscreen-reminder-wallpaper v0.7`
+- 产品规格：`SPEC-lockscreen-reminder-wallpaper v0.8`
 - 实现环境：Manus Cloud Mobile
 - 技术栈：Expo Router + React Native + TypeScript + NativeWind；后续按需接入 Android/iOS 原生适配
 - 数据边界：事项、设置和本地资源优先存储在设备端；不创建 App 自有账号、不做事项云同步、不上传自定义图片；托管 starter 的服务层只保留模板能力，不作为产品事项数据源
-- 当前切片：`CHANGE-009`
+- 当前切片：`CHANGE-010`
 
 ## 产品范围保留
 
@@ -26,6 +26,7 @@ CHANGE-004 已实现本机通知的共享调度层、通知正文隐私投影、
 - `lib/reminder/custom-background.ts`：自定义图片选择结果的本机文档目录持久化和清理；Web 仅保留当前会话 URI，不上传到服务端。
 - `lib/reminder/backgrounds.ts`：将内置背景与自定义背景统一为同一预览资源契约，并为自定义图提供高反差默认前景色。
 - `hooks/`：本机事项存储 hook，使用 `@react-native-async-storage/async-storage`，统一加载、保存、恢复和错误状态。
+- `showOnLockScreen`：事项级锁屏同步开关；缺失旧字段默认开启，关闭不完成/不删除，只从通知、Android 壁纸、WidgetKit 和锁屏预览候选中移除。
 - `assets/`：启动图标和后续内置壁纸资源；当前切片的抽象背景用共享组件绘制，避免引入未验证的图像依赖。
 - `app.config.ts`：保留 starter 生成的 appSlug、scheme、Android/iOS 标识，声明 `SET_WALLPAPER` 和 iOS 照片权限；原生实现通过本地 Expo Module 进入 development build。
 
@@ -70,6 +71,7 @@ CHANGE-004 已实现本机通知的共享调度层、通知正文隐私投影、
 7. `CHANGE-007`：自定义图片选择、裁切、安全区、对比度保护和本机资源生命周期；已完成。
 8. `CHANGE-008`：跨平台回归、隐私说明、可访问性、错误恢复和 Android/iOS 构建交付；已完成。
 9. `CHANGE-009`：面向当天或未来几天提醒的紧凑日期/时刻输入；日期默认 `MMDD`、可选 `YYYYMMDD`，时刻 `HHmm`，内部继续规范化保存。
+10. `CHANGE-010`：根据 APK 真机反馈修复中文日期时刻清理、10 字短提醒、符号目录、锁屏同步开关、多事项预览、平台图标入口、键盘生命周期、自定义背景刷新和 Android Module 构建配置。
 
 ## 本轮完成定义
 

@@ -14,6 +14,8 @@ export interface TodoItem {
   symbolType: SymbolType;
   symbolValue: string;
   repeatDaily: boolean;
+  /** Old local records omit this field; absence means enabled. */
+  showOnLockScreen?: boolean;
   lastCompletedDate: string | null;
   status: TodoStatus;
   createdAt: string;

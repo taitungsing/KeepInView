@@ -1,6 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  BackHandler,
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -18,6 +20,7 @@ import {
   isValidBadge,
   parseDateInput,
   parseTimeInput,
+  truncateReminderText,
 } from "@/lib/reminder/rules";
 import { parseSpeechTranscript } from "@/lib/reminder/speech-parser";
 import { REMINDER_SYMBOLS, SYMBOL_CATEGORIES } from "@/lib/reminder/symbols";
@@ -57,25 +60,48 @@ export function EditReminderSheet({
   const [isUrgent, setIsUrgent] = useState(item?.isUrgent ?? false);
   const [symbolType, setSymbolType] = useState<SymbolType>(item?.symbolType ?? "emoji");
   const [symbolValue, setSymbolValue] = useState(item?.symbolValue ?? "•");
+  const [customSymbolType, setCustomSymbolType] = useState<SymbolType>("textBadge");
+  const [customSymbolInput, setCustomSymbolInput] = useState(item?.symbolType === "textBadge" ? item.symbolValue : "");
   const [repeatDaily, setRepeatDaily] = useState(item?.repeatDaily ?? false);
   const [category, setCategory] = useState<(typeof SYMBOL_CATEGORIES)[number]>("社交");
   const [error, setError] = useState<string | null>(null);
   const applySpeechTranscript = useCallback((transcript: string) => {
     const draft = parseSpeechTranscript(transcript, new Date());
-    setText(draft.parsedText || transcript);
+    setText(truncateReminderText(draft.parsedText || transcript));
     if (draft.parsedDate) setOccurDate(formatDateInputValue(draft.parsedDate));
     if (draft.parsedTime) setOccurTime(formatTimeInputValue(draft.parsedTime));
     setError(draft.parseWarnings[0] ?? null);
   }, []);
   const handleTextChange = useCallback((value: string) => {
     const draft = parseSpeechTranscript(value, new Date());
-    setText(draft.parsedDate || draft.parsedTime ? draft.parsedText : value);
+    setText(truncateReminderText(draft.parsedDate || draft.parsedTime ? draft.parsedText : value));
     if (draft.parsedDate) setOccurDate(formatDateInputValue(draft.parsedDate));
     if (draft.parsedTime) setOccurTime(formatTimeInputValue(draft.parsedTime));
     if (draft.parsedDate || draft.parsedTime) setError(draft.parseWarnings[0] ?? null);
   }, []);
   const speech = useSpeechRecognition(applySpeechTranscript);
   const startSpeech = speech.start;
+  const keyboardVisible = useRef(false);
+
+  useEffect(() => {
+    if (Platform.OS === "web" || !visible) return;
+    const show = Keyboard.addListener("keyboardDidShow", () => {
+      keyboardVisible.current = true;
+    });
+    const hide = Keyboard.addListener("keyboardDidHide", () => {
+      keyboardVisible.current = false;
+    });
+    const back = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (!keyboardVisible.current) return false;
+      Keyboard.dismiss();
+      return true;
+    });
+    return () => {
+      show.remove();
+      hide.remove();
+      back.remove();
+    };
+  }, [visible]);
 
   useEffect(() => {
     if (!visible || !autoStartVoice) return;
@@ -112,18 +138,21 @@ export function EditReminderSheet({
       setError("每日提醒需要先填写具体时刻");
       return;
     }
-    if (symbolType === "textBadge" && !isValidBadge(symbolValue)) {
+    const customLooksLikeBadge = /^[\u3400-\u9fff]{1,2}$/.test(customSymbolInput.trim());
+    const effectiveSymbolType = customSymbolInput.trim() ? (customLooksLikeBadge ? "textBadge" : "emoji") : symbolType;
+    const effectiveSymbolValue = customSymbolInput.trim() || symbolValue;
+    if (effectiveSymbolType === "textBadge" && !isValidBadge(effectiveSymbolValue)) {
       setError("文字徽标请输入 1–2 个汉字");
       return;
     }
     const saved = await onSave({
-      text,
+      text: truncateReminderText(text),
       occurDate: normalizedDate,
       occurTime: normalizedTime,
       isImportant,
       isUrgent,
-      symbolType,
-      symbolValue: symbolValue.trim(),
+      symbolType: effectiveSymbolType,
+      symbolValue: effectiveSymbolValue.trim(),
       repeatDaily,
     });
     if (!saved) {
@@ -146,8 +175,8 @@ export function EditReminderSheet({
     <Modal visible={visible} transparent animationType="slide" onRequestClose={closeSheet}>
       <KeyboardAvoidingView
         className="flex-1 justify-end"
-        behavior={Platform.OS === "web" ? undefined : "padding"}
-        keyboardVerticalOffset={Platform.OS === "ios" ? 10 : 0}
+        behavior={Platform.OS === "web" ? undefined : Platform.OS === "ios" ? "padding" : "height"}
+        keyboardVerticalOffset={Platform.OS === "ios" ? 10 : 24}
       >
         <Pressable className="absolute inset-0 bg-black/30" onPress={closeSheet} />
         <View className="max-h-[92%] rounded-t-[32px] bg-[#FFFCF6] px-5 pb-8 pt-4">
@@ -169,6 +198,7 @@ export function EditReminderSheet({
           </View>
           <ScrollView
             keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="none"
             showsVerticalScrollIndicator={false}
             contentContainerStyle={{ paddingBottom: 22 }}
           >
@@ -177,10 +207,11 @@ export function EditReminderSheet({
                 autoFocus={!item}
                 value={text}
                 onChangeText={handleTextChange}
-                placeholder="例如：提醒我关灯"
+                placeholder="例如：明天 0930 培训"
                 placeholderTextColor="#A5AAA3"
-                multiline
-                className="min-h-[78px] flex-1 rounded-2xl border border-[#E2DED2] bg-[#F6F2E9] px-4 py-3 text-[17px] leading-6 text-[#17302D]"
+                maxLength={48}
+                returnKeyType="done"
+                className="h-[54px] flex-1 rounded-2xl border-2 border-[#17302D] bg-[#F6F2E9] px-4 py-3 text-[17px] text-[#17302D]"
               />
               <Pressable
                 onPress={() => (speech.isListening ? speech.stop() : void speech.start())}
@@ -205,7 +236,10 @@ export function EditReminderSheet({
 
             <View className="mt-5 flex-row gap-2">
               <View className="flex-1">
-                <Text className="mb-2 text-[12px] font-semibold text-[#6F7C75]">发生日期</Text>
+                <View className="mb-2 flex-row items-center justify-between">
+                  <Text className="text-[12px] font-semibold text-[#6F7C75]">发生日期</Text>
+                  <Text className="text-[10px] font-semibold text-[#A5AAA3]">MMDD</Text>
+                </View>
                 <TextInput
                   value={occurDate}
                   onChangeText={(value) => setOccurDate(value.replace(/\D/g, "").slice(0, 8))}
@@ -216,7 +250,10 @@ export function EditReminderSheet({
                 />
               </View>
               <View className="flex-1">
-                <Text className="mb-2 text-[12px] font-semibold text-[#6F7C75]">发生时刻</Text>
+                <View className="mb-2 flex-row items-center justify-between">
+                  <Text className="text-[12px] font-semibold text-[#6F7C75]">发生时刻</Text>
+                  <Text className="text-[10px] font-semibold text-[#A5AAA3]">HHmm</Text>
+                </View>
                 <TextInput
                   value={occurTime}
                   onChangeText={(value) => setOccurTime(value.replace(/\D/g, "").slice(0, 4))}
@@ -285,6 +322,7 @@ export function EditReminderSheet({
                     onPress={() => {
                       setSymbolType("emoji");
                       setSymbolValue(symbol.id);
+                      setCustomSymbolInput("");
                     }}
                     accessibilityLabel={`选择${symbol.hint}符号`}
                     style={({ pressed }) => ({
@@ -307,20 +345,31 @@ export function EditReminderSheet({
             </View>
             <View className="mt-3 flex-row items-center gap-2">
               <Pressable
-                onPress={() => setSymbolType("textBadge")}
-                className={`h-12 w-12 items-center justify-center rounded-2xl border ${symbolType === "textBadge" ? "border-[#17302D] bg-[#DDE9E0]" : "border-[#E2DED2] bg-[#F6F2E9]"}`}
+                onPress={() => {
+                  setCustomSymbolType("emoji");
+                  setCustomSymbolInput("🙂");
+                }}
+                className={`h-12 w-12 items-center justify-center rounded-2xl border ${customSymbolType === "emoji" && customSymbolInput ? "border-[#17302D] bg-[#DDE9E0]" : "border-[#E2DED2] bg-[#F6F2E9]"}`}
+              >
+                <Text className="text-[22px]">🙂</Text>
+              </Pressable>
+              <TextInput
+                value={customSymbolInput}
+                onChangeText={(value) => setCustomSymbolInput(value.slice(0, 4))}
+                placeholder="自定义 Emoji 或 1–2 个汉字"
+                placeholderTextColor="#A5AAA3"
+                maxLength={4}
+                className="flex-1 rounded-2xl border border-[#E2DED2] bg-[#F6F2E9] px-3 py-3 text-[14px] text-[#17302D]"
+              />
+              <Pressable
+                onPress={() => {
+                  setCustomSymbolType("textBadge");
+                  setCustomSymbolInput("关");
+                }}
+                className={`h-12 w-12 items-center justify-center rounded-2xl border ${customSymbolType === "textBadge" && customSymbolInput ? "border-[#17302D] bg-[#DDE9E0]" : "border-[#E2DED2] bg-[#F6F2E9]"}`}
               >
                 <Text className="text-[17px] font-black text-[#17302D]">关</Text>
               </Pressable>
-              <TextInput
-                value={symbolType === "textBadge" ? symbolValue : ""}
-                onFocus={() => setSymbolType("textBadge")}
-                onChangeText={(value) => setSymbolValue(value.slice(0, 2))}
-                placeholder="没有合适 Emoji？输入 1–2 个汉字，例如“关”"
-                placeholderTextColor="#A5AAA3"
-                maxLength={2}
-                className="flex-1 rounded-2xl border border-[#E2DED2] bg-[#F6F2E9] px-3 py-3 text-[14px] text-[#17302D]"
-              />
             </View>
 
             {error ? <Text className="mt-3 text-[12px] leading-5 text-[#C96857]">{error}</Text> : null}

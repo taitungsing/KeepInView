@@ -41,7 +41,7 @@ export function createIosLockScreenPayload(items: TodoItem[], settings: DisplayS
     displayMode: settings.displayMode,
     backgroundId: settings.backgroundId,
     items: items
-      .filter((item) => item.status === "ACTIVE")
+      .filter((item) => item.status === "ACTIVE" && item.showOnLockScreen !== false)
       .map((item) => ({
         id: item.id,
         text: settings.displayMode === "SYMBOL" ? "" : item.text,

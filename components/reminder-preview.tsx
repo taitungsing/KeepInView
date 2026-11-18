@@ -6,22 +6,20 @@ import { getReminderSymbol } from "@/lib/reminder/symbols";
 import type { DisplaySettings, TodoItem } from "@/lib/reminder/types";
 
 interface ReminderPreviewProps {
-  item: TodoItem | null;
+  items: TodoItem[];
   settings: DisplaySettings;
+  expanded?: boolean;
 }
 
-export function ReminderPreview({ item, settings }: ReminderPreviewProps) {
+function symbolFor(item: TodoItem): string {
+  return item.symbolType === "textBadge" ? item.symbolValue : getReminderSymbol(item.symbolValue).label;
+}
+
+export function ReminderPreview({ items, settings, expanded = false }: ReminderPreviewProps) {
   const background = getBackgroundForSettings(settings);
   const presentation = getBackgroundPresentation(background.id);
   const projection = getDisplayProjection(settings.displayMode);
-  const stage = item ? getColorStage(item) : "GREEN";
-  const stageColor = stageColors[stage].solid;
-  const ink = background.inkColor;
-  const symbol = item
-    ? item.symbolType === "textBadge"
-      ? item.symbolValue
-      : getReminderSymbol(item.symbolValue).label
-    : "✦";
+  const visibleItems = expanded ? items : items.slice(0, 3);
 
   return (
     <View
@@ -36,47 +34,71 @@ export function ReminderPreview({ item, settings }: ReminderPreviewProps) {
       }}
     >
       <ImageBackground
+        key={`${background.id}-${typeof background.source === "number" ? background.source : background.source.uri}`}
         source={background.source}
         resizeMode="cover"
         imageStyle={{ opacity: 0.92 }}
-        style={{ minHeight: 222, justifyContent: "flex-end" }}
+        style={{ minHeight: expanded ? 280 : 222, justifyContent: "flex-end" }}
       >
         <View className="p-5" style={{ backgroundColor: `rgba(255,255,255,${presentation.contentOverlayOpacity})` }}>
-          <View className="mb-9 flex-row items-center justify-between">
-            <Text className="text-[11px] font-semibold uppercase tracking-[2px]" style={{ color: ink }}>
+          <View className="mb-6 flex-row items-center justify-between">
+            <Text className="text-[11px] font-semibold uppercase tracking-[2px]" style={{ color: background.inkColor }}>
               LOCK SCREEN / PREVIEW
             </Text>
-            <View className="h-2 w-2 rounded-full" style={{ backgroundColor: stageColor }} />
+            <Text className="text-[11px] font-semibold" style={{ color: background.inkColor }}>
+              {items.length ? `${items.length} 件` : "暂无"}
+            </Text>
           </View>
-          <Text className="text-[12px] font-medium" style={{ color: ink, opacity: 0.72 }}>
-            {projection.showTime ? (item ? formatOccurrence(item) : "今天 · 留给自己") : ""}
-          </Text>
-          <View className="mt-2 min-h-[48px] flex-row items-end">
-            {projection.showText ? (
-              <Text className="flex-1 text-[22px] font-bold leading-7" style={{ color: ink }} numberOfLines={2}>
-                {item?.text ?? "把重要的事，留在眼前"}
-              </Text>
-            ) : null}
-            {projection.showSymbol ? (
-              <Text
-                className={item?.symbolType === "textBadge" ? "ml-3 text-[28px] font-black leading-[34px]" : "ml-3 text-[40px] leading-[44px]"}
-                style={{ color: stageColor }}
-              >
-                {symbol}
-              </Text>
-            ) : null}
-          </View>
+          {visibleItems.length ? (
+            <View className="gap-3">
+              {visibleItems.map((item) => {
+                const stage = getColorStage(item);
+                const stageColor = stageColors[stage].solid;
+                const symbol = symbolFor(item);
+                return (
+                  <View key={item.id} className="flex-row items-center">
+                    <View className="mr-2 h-2.5 w-2.5 rounded-full" style={{ backgroundColor: stageColor }} />
+                    <View className="flex-1">
+                      {projection.showTime ? (
+                        <Text className="text-[10px] font-medium" style={{ color: background.inkColor, opacity: 0.68 }} numberOfLines={1}>
+                          {formatOccurrence(item)}
+                        </Text>
+                      ) : null}
+                      <View className="mt-0.5 flex-row items-center">
+                        {projection.showText ? (
+                          <Text className="flex-1 text-[18px] font-bold leading-6" style={{ color: background.inkColor }} numberOfLines={1}>
+                            {item.text}
+                          </Text>
+                        ) : null}
+                        {projection.showSymbol ? (
+                          <Text
+                            className={item.symbolType === "textBadge" ? "ml-2 text-[22px] font-black" : "ml-2 text-[28px]"}
+                            style={{ color: stageColor }}
+                          >
+                            {symbol}
+                          </Text>
+                        ) : null}
+                      </View>
+                    </View>
+                  </View>
+                );
+              })}
+              {!expanded && items.length > 3 ? (
+                <Text className="pt-1 text-[11px] font-semibold" style={{ color: background.inkColor, opacity: 0.72 }}>
+                  还有 {items.length - 3} 件，点击查看全部
+                </Text>
+              ) : null}
+            </View>
+          ) : (
+            <Text className="text-[18px] font-bold" style={{ color: background.inkColor }}>
+              暂无同步到锁屏的事项
+            </Text>
+          )}
         </View>
         {presentation.showsSafeAreaLabel ? (
           <>
-            <View
-              className="absolute inset-x-0 top-0 bg-black/10"
-              style={{ height: CUSTOM_SAFE_AREA_HEIGHT, opacity: presentation.safeAreaOpacity / 0.1 }}
-            />
-            <View
-              className="absolute inset-x-0 bottom-0 bg-black/10"
-              style={{ height: CUSTOM_SAFE_AREA_HEIGHT, opacity: presentation.safeAreaOpacity / 0.1 }}
-            />
+            <View className="absolute inset-x-0 top-0 bg-black/10" style={{ height: CUSTOM_SAFE_AREA_HEIGHT, opacity: presentation.safeAreaOpacity / 0.1 }} />
+            <View className="absolute inset-x-0 bottom-0 bg-black/10" style={{ height: CUSTOM_SAFE_AREA_HEIGHT, opacity: presentation.safeAreaOpacity / 0.1 }} />
             <View className="absolute left-3 top-3 rounded-full bg-black/30 px-2 py-1">
               <Text className="text-[9px] font-bold tracking-[1px] text-white">安全区预览</Text>
             </View>

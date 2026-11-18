@@ -43,7 +43,7 @@ export function createAndroidWallpaperPayload(items: TodoItem[], settings: Displ
     backgroundUri: settings.customBackgroundUri,
     displayMode: settings.displayMode,
     items: items
-      .filter((item) => item.status === "ACTIVE")
+      .filter((item) => item.status === "ACTIVE" && item.showOnLockScreen !== false)
       .map((item) => ({
         id: item.id,
         text: item.text,

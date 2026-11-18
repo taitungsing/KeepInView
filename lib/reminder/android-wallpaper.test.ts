@@ -37,6 +37,12 @@ describe("Android lock-screen projection", () => {
     expect(payload.items[0].text).toBe("去银行");
   });
 
+  it("filters items that are kept in the app but switched off for the lock screen", () => {
+    const payload = createAndroidWallpaperPayload([item(), item({ id: "local-only", showOnLockScreen: false })], settings("TEXT_SYMBOL"));
+    expect(payload.items).toHaveLength(1);
+    expect(payload.items[0].id).toBe("item-1");
+  });
+
   it("keeps hidden fields out of the symbol-only widget projection", () => {
     const text = buildAndroidWidgetText([item()], settings("SYMBOL"));
     expect(text).toContain("▣");

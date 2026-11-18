@@ -58,6 +58,8 @@ function ReminderHome() {
   const [iosGuideVisible, setIosGuideVisible] = useState(false);
   const [iosGuideMessage, setIosGuideMessage] = useState("先生成一张适合锁屏的提醒图片。");
   const [keyboardHeight, setKeyboardHeight] = useState(0);
+  const [previewVisible, setPreviewVisible] = useState(false);
+  const [actionTarget, setActionTarget] = useState<TodoItem | null>(null);
 
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 60_000);
@@ -74,12 +76,12 @@ function ReminderHome() {
     };
   }, []);
 
-  const currentItem = store.activeItems[0] ?? null;
+  const lockScreenItems = store.lockScreenItems;
   const selectedBackground = getBackgroundForSettings(store.settings);
   const availableBackgrounds = getAvailableBackgrounds(store.settings);
   const stages = useMemo(
     () =>
-      store.activeItems.reduce(
+      lockScreenItems.reduce(
         (result, item) => {
           const stage = getColorStage(item, now);
           result[stage] += 1;
@@ -87,7 +89,7 @@ function ReminderHome() {
         },
         { GREEN: 0, YELLOW: 0, RED: 0, GRAY: 0 } as Record<"GREEN" | "YELLOW" | "RED" | "GRAY", number>,
       ),
-    [now, store.activeItems],
+    [now, lockScreenItems],
   );
 
   async function saveQuickText() {
@@ -190,7 +192,7 @@ function ReminderHome() {
 
   async function applyAndroidWallpaper() {
     setWallpaperBusy(true);
-    const result = await applyAndroidLockScreen(store.activeItems, store.settings);
+    const result = await applyAndroidLockScreen(lockScreenItems, store.settings);
     setWallpaperBusy(false);
     setFeedback(result.message);
   }
@@ -198,7 +200,7 @@ function ReminderHome() {
   async function prepareIosWallpaper() {
     setIosGuideVisible(true);
     setIosBusy(true);
-    const result = await prepareIosLockScreen(store.activeItems, store.settings);
+    const result = await prepareIosLockScreen(lockScreenItems, store.settings);
     setIosGuideMessage(result.message);
     setIosBusy(false);
   }
@@ -228,15 +230,12 @@ function ReminderHome() {
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          <View className="flex-row items-center justify-between">
-            <View className="flex-row items-center">
-              <View className="mr-3 h-10 w-10 items-center justify-center rounded-[15px] bg-[#17302D]">
-                <Text className="text-[22px] text-[#FFF9EA]">⌁</Text>
-              </View>
-              <View>
-                <Text className="text-[11px] font-bold tracking-[2px] text-[#6F7C75]">LOCKREMIND</Text>
-                <Text className="mt-0.5 text-[21px] font-bold text-[#17302D]">留在眼前的事</Text>
-              </View>
+          <View className="flex-row items-start justify-between">
+            <View>
+              <Text className="text-[11px] font-bold tracking-[2px] text-[#6F7C75]">LOCKREMIND</Text>
+              <Text className="mt-0.5 text-[21px] font-bold text-[#17302D]">
+                {lockScreenItems.length ? `${lockScreenItems.length}件在眼前` : "留在眼前的事"}
+              </Text>
             </View>
             <Pressable
               accessibilityLabel="开始语音输入"
@@ -256,12 +255,9 @@ function ReminderHome() {
             </Pressable>
           </View>
 
-          <View className="mt-7 flex-row items-end justify-between">
+          <View className="mt-5 flex-row items-end justify-between">
             <View>
               <Text className="text-[12px] font-medium text-[#758078]">{formatToday()}</Text>
-              <Text className="mt-1 text-[28px] font-bold tracking-[-0.5px] text-[#17302D]">
-                {store.activeItems.length === 0 ? "今天，留一点空间" : `${store.activeItems.length} 件在眼前`}
-              </Text>
             </View>
             <View className="items-end">
               <Text className="text-[11px] font-semibold uppercase tracking-[1px] text-[#758078]">状态</Text>
@@ -277,47 +273,55 @@ function ReminderHome() {
           </View>
 
           <View className="mt-6">
-            <ReminderPreview item={currentItem} settings={store.settings} />
+            <Pressable onPress={() => setPreviewVisible(true)} accessibilityLabel="打开完整锁屏预览">
+              <ReminderPreview items={lockScreenItems} settings={store.settings} />
+            </Pressable>
             <View className="mt-3 flex-row items-center justify-between">
               <Text className="text-[12px] font-semibold text-[#6F7C75]">锁屏预览 · {selectedBackground.name}</Text>
               <Text className="text-[11px] font-medium text-[#8B958F]">颜色会随时间变化</Text>
             </View>
-            <Pressable
-              onPress={() => void applyAndroidWallpaper()}
-              disabled={wallpaperBusy}
-              style={({ pressed }) => ({
-                opacity: wallpaperBusy ? 0.55 : pressed ? 0.75 : 1,
-                marginTop: 12,
-                borderRadius: 17,
-                borderWidth: 1,
-                borderColor: "#17302D",
-                backgroundColor: "#E3ECE5",
-                paddingVertical: 12,
-                alignItems: "center",
-              })}
-            >
-              <Text className="text-[13px] font-bold text-[#17302D]">
-                {wallpaperBusy ? "正在应用…" : "一键应用到 Android 锁屏"}
-              </Text>
-            </Pressable>
-            <Pressable
-              onPress={() => void prepareIosWallpaper()}
-              disabled={iosBusy}
-              style={({ pressed }) => ({
-                opacity: iosBusy ? 0.55 : pressed ? 0.75 : 1,
-                marginTop: 9,
-                borderRadius: 17,
-                borderWidth: 1,
-                borderColor: "#D9B98B",
-                backgroundColor: "#FFF7DF",
-                paddingVertical: 12,
-                alignItems: "center",
-              })}
-            >
-              <Text className="text-[13px] font-bold text-[#806B38]">
-                {iosBusy ? "正在生成 iOS 锁屏图…" : "生成 iOS 锁屏图并查看设置引导"}
-              </Text>
-            </Pressable>
+            <View className="mt-3 flex-row items-center justify-center gap-5">
+              {Platform.OS !== "ios" ? (
+                <Pressable
+                  onPress={() => void applyAndroidWallpaper()}
+                  disabled={wallpaperBusy}
+                  accessibilityLabel="一键应用到 Android 锁屏"
+                  style={({ pressed }) => ({
+                    opacity: wallpaperBusy ? 0.55 : pressed ? 0.72 : 1,
+                    height: 56,
+                    width: 56,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    borderRadius: 18,
+                    borderWidth: 1,
+                    borderColor: "#17302D",
+                    backgroundColor: "#E3ECE5",
+                  })}
+                >
+                  <Ionicons name="logo-android" size={28} color="#17302D" />
+                </Pressable>
+              ) : null}
+              {Platform.OS !== "android" ? (
+                <Pressable
+                  onPress={() => void prepareIosWallpaper()}
+                  disabled={iosBusy}
+                  accessibilityLabel="生成 iOS 锁屏图并查看设置引导"
+                  style={({ pressed }) => ({
+                    opacity: iosBusy ? 0.55 : pressed ? 0.72 : 1,
+                    height: 56,
+                    width: 56,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    borderRadius: 18,
+                    borderWidth: 1,
+                    borderColor: "#D9B98B",
+                    backgroundColor: "#FFF7DF",
+                  })}
+                >
+                  <Ionicons name="logo-apple" size={28} color="#806B38" />
+                </Pressable>
+              ) : null}
+            </View>
           </View>
 
           <View className="mt-7 flex-row items-center justify-between">
@@ -348,9 +352,9 @@ function ReminderHome() {
                   key={item.id}
                   item={item}
                   stage={getColorStage(item, now)}
-                  onComplete={() => void completeItem(item)}
+                  onToggleSync={() => void store.updateItem(item.id, { showOnLockScreen: !item.showOnLockScreen })}
                   onPress={() => openEditItem(item)}
-                  onDelete={() => setDeleteTarget(item)}
+                  onMore={() => setActionTarget(item)}
                 />
               ))
             ) : (
@@ -518,15 +522,16 @@ function ReminderHome() {
           className="absolute inset-x-0 border-t border-[#E2DED2] bg-[#F4F1EA] px-5 pb-3 pt-3"
           style={{ bottom: keyboardHeight }}
         >
-          <View className="flex-row items-center rounded-[22px] border border-[#D9D8CC] bg-[#FFFCF6] px-3 py-2">
-            <TextInput
-              value={quickText}
-              onChangeText={setQuickText}
+            <View className="flex-row items-center rounded-[22px] border-2 border-[#17302D] bg-[#FFFCF6] px-3 py-2">
+              <TextInput
+                value={quickText}
+                onChangeText={setQuickText}
               onSubmitEditing={() => void saveQuickText()}
               returnKeyType="done"
-              placeholder="写下现在不能忘的事…"
-              placeholderTextColor="#98A099"
-              className="min-h-[42px] flex-1 px-2 text-[15px] text-[#17302D]"
+                placeholder="写下现在不能忘的事…"
+                placeholderTextColor="#98A099"
+                maxLength={48}
+                className="min-h-[42px] flex-1 px-2 text-[15px] text-[#17302D]"
             />
             <Pressable
               onPress={() => {
@@ -577,6 +582,55 @@ function ReminderHome() {
             : undefined
         }
       />
+
+      <Modal visible={Boolean(previewVisible)} transparent animationType="slide" onRequestClose={() => setPreviewVisible(false)}>
+        <View className="flex-1 justify-end bg-black/35">
+          <View className="max-h-[82%] rounded-t-[30px] bg-[#FFFCF6] px-5 pb-8 pt-5">
+            <View className="mb-4 flex-row items-center justify-between">
+              <View>
+                <Text className="text-[18px] font-bold text-[#17302D]">锁屏预览</Text>
+                <Text className="mt-1 text-[11px] text-[#758078]">全部 {lockScreenItems.length} 件同步事项</Text>
+              </View>
+              <Pressable onPress={() => setPreviewVisible(false)} hitSlop={10}>
+                <Ionicons name="close" size={24} color="#6F7C75" />
+              </Pressable>
+            </View>
+            <ScrollView showsVerticalScrollIndicator={false}>
+              <ReminderPreview items={lockScreenItems} settings={store.settings} expanded />
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal visible={Boolean(actionTarget)} transparent animationType="fade" onRequestClose={() => setActionTarget(null)}>
+        <View className="flex-1 items-center justify-center bg-black/35 px-7">
+          <View className="w-full rounded-[26px] bg-[#FFFCF6] p-5">
+            <Text className="text-[18px] font-bold text-[#17302D]">事项操作</Text>
+            <Text className="mt-2 text-[13px] leading-5 text-[#758078]" numberOfLines={2}>{actionTarget?.text}</Text>
+            <Pressable
+              onPress={() => {
+                if (actionTarget) void completeItem(actionTarget);
+                setActionTarget(null);
+              }}
+              className="mt-5 rounded-2xl bg-[#DDE9E0] py-3"
+            >
+              <Text className="text-center text-[13px] font-bold text-[#17302D]">标记完成</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => {
+                setDeleteTarget(actionTarget);
+                setActionTarget(null);
+              }}
+              className="mt-3 rounded-2xl bg-[#F8E4DF] py-3"
+            >
+              <Text className="text-center text-[13px] font-bold text-[#A65D4C]">删除事项</Text>
+            </Pressable>
+            <Pressable onPress={() => setActionTarget(null)} className="mt-3 rounded-2xl bg-[#F0EEE6] py-3">
+              <Text className="text-center text-[13px] font-bold text-[#6F7C75]">取消</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
 
       <Modal visible={Boolean(deleteTarget)} transparent animationType="fade" onRequestClose={() => setDeleteTarget(null)}>
         <View className="flex-1 items-center justify-center bg-black/35 px-7">

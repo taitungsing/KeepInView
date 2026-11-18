@@ -36,6 +36,13 @@ export function buildNotificationBody(item: Pick<TodoItem, "text" | "symbolType"
   return `${symbol}  ${item.text.trim()}`;
 }
 
-export function canScheduleItem(item: Pick<TodoItem, "occurDate" | "occurTime" | "repeatDaily" | "lastCompletedDate" | "status">): boolean {
-  return item.status === "ACTIVE" && Boolean(parseTimeInput(item.occurTime ?? "")) && (item.repeatDaily || Boolean(item.occurDate));
+export function canScheduleItem(
+  item: Pick<TodoItem, "occurDate" | "occurTime" | "repeatDaily" | "lastCompletedDate" | "status" | "showOnLockScreen">,
+): boolean {
+  return (
+    item.status === "ACTIVE" &&
+    item.showOnLockScreen !== false &&
+    Boolean(parseTimeInput(item.occurTime ?? "")) &&
+    (item.repeatDaily || Boolean(item.occurDate))
+  );
 }

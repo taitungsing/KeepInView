@@ -7,6 +7,7 @@ import {
   getOccurrenceAt,
   parseDateInput,
   parseTimeInput,
+  truncateReminderText,
 } from "@/lib/reminder/rules";
 import { rebuildReminderNotifications } from "@/lib/reminder/notifications";
 import { getReminderSymbol } from "@/lib/reminder/symbols";
@@ -24,6 +25,7 @@ export interface NewTodoInput {
   symbolType: SymbolType;
   symbolValue: string;
   repeatDaily: boolean;
+  showOnLockScreen?: boolean;
 }
 
 function dateAndTimeFromLegacy(occurAt: unknown): { occurDate: string | null; occurTime: string | null } {
@@ -54,7 +56,7 @@ function migrateItem(raw: unknown): TodoItem | null {
   const updatedAt = typeof value.updatedAt === "string" ? value.updatedAt : createdAt;
   return {
     id: typeof value.id === "string" ? value.id : createId(),
-    text: typeof value.text === "string" ? value.text : "未命名提醒",
+    text: truncateReminderText(typeof value.text === "string" ? value.text : "未命名提醒"),
     occurDate,
     occurTime,
     isImportant: value.isImportant === true,
@@ -62,6 +64,7 @@ function migrateItem(raw: unknown): TodoItem | null {
     symbolType,
     symbolValue,
     repeatDaily: value.repeatDaily === true && Boolean(occurTime),
+    showOnLockScreen: value.showOnLockScreen !== false,
     lastCompletedDate: typeof value.lastCompletedDate === "string" ? value.lastCompletedDate : null,
     status,
     createdAt,
@@ -146,10 +149,11 @@ export function useReminderStore() {
     async (input: NewTodoInput) => {
       const normalizedInput = {
         ...input,
-        text: input.text.trim(),
+        text: truncateReminderText(input.text),
         occurDate: input.occurDate ? parseDateInput(input.occurDate) : null,
         occurTime: input.occurTime ? parseTimeInput(input.occurTime) : null,
         symbolValue: input.symbolValue.trim(),
+        showOnLockScreen: input.showOnLockScreen !== false,
       };
       if (!isValidInput(normalizedInput) || !normalizedInput.symbolValue) return false;
       const now = new Date().toISOString();
@@ -187,10 +191,11 @@ export function useReminderStore() {
       };
       const normalizedInput = {
         ...merged,
-        text: merged.text.trim(),
+        text: truncateReminderText(merged.text),
         occurDate: merged.occurDate ? parseDateInput(merged.occurDate) : null,
         occurTime: merged.occurTime ? parseTimeInput(merged.occurTime) : null,
         symbolValue: merged.symbolValue.trim(),
+        showOnLockScreen: patch.showOnLockScreen === undefined ? current.showOnLockScreen : patch.showOnLockScreen,
       };
       if (!isValidInput(normalizedInput) || !normalizedInput.symbolValue) return false;
       const nextItems = sortItems(
@@ -290,9 +295,15 @@ export function useReminderStore() {
     );
   }, [items]);
 
+  const lockScreenItems = useMemo(
+    () => activeItems.filter((item) => item.showOnLockScreen !== false),
+    [activeItems],
+  );
+
   return {
     items,
     activeItems,
+    lockScreenItems,
     settings,
     hydrated,
     error,
