@@ -16,7 +16,7 @@
 
 ## CHANGE-011：v0.9 Pixel Android 反馈修复
 
-**状态：代码实现完成；Cloud checkpoint `a35ec81` 已保存；等待 Android development build 真机回归**
+**状态：代码实现完成；Cloud checkpoint `30235fc` 已保存；等待 Android development build 真机回归**
 
 - [x] 预览标题栏接入深墨绿色“发布到壁纸”胶囊按钮；移除独占一行的 Android 图标入口。
 - [x] 状态摘要合并为数量与含义：绿色 `>24h`、黄色 `≤24h`、红色 `≤2h`、灰色“到点”。
