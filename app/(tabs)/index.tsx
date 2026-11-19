@@ -26,12 +26,18 @@ import { CUSTOM_BACKGROUND_ID, persistCustomBackground, removeCustomBackground }
 import { prepareIosLockScreen } from "@/lib/reminder/ios-lock-screen";
 import { getColorStage, stageColors } from "@/lib/reminder/rules";
 import { parseSpeechTranscript } from "@/lib/reminder/speech-parser";
-import type { DisplayMode, TodoItem } from "@/lib/reminder/types";
+import type { DisplayMode, LockScreenPosition, TodoItem } from "@/lib/reminder/types";
 
 const MODES: { id: DisplayMode; label: string; short: string }[] = [
   { id: "TEXT_SYMBOL", label: "文字 + 符号", short: "全显" },
   { id: "TEXT", label: "文字", short: "文字" },
   { id: "SYMBOL", label: "符号", short: "符号" },
+];
+
+const LOCK_SCREEN_POSITIONS: { id: LockScreenPosition; label: string }[] = [
+  { id: "TOP", label: "上方" },
+  { id: "CENTER", label: "中间" },
+  { id: "BOTTOM", label: "下方" },
 ];
 
 const formatToday = () =>
@@ -263,13 +269,15 @@ function ReminderHome() {
               <Text className="text-[12px] font-medium text-[#758078]">{formatToday()}</Text>
             </View>
             <View className="items-end">
-              <Text className="text-[11px] font-semibold uppercase tracking-[1px] text-[#758078]">状态 · 数量 / 含义</Text>
-              <View className="mt-2 flex-row flex-wrap justify-end gap-x-2 gap-y-1">
+              <View className="flex-row flex-wrap justify-end gap-x-3 gap-y-1">
                 {(["GREEN", "YELLOW", "RED", "GRAY"] as const).map((stage) => (
-                  <View key={stage} className="flex-row items-center">
-                    <View className="mr-1 h-2 w-2 rounded-full" style={{ backgroundColor: stageColors[stage].solid }} />
-                    <Text className="text-[10px] font-semibold text-[#758078]">
-                      {stages[stage]} · {stage === "GREEN" ? ">24h" : stage === "YELLOW" ? "≤24h" : stage === "RED" ? "≤2h" : "到点"}
+                  <View key={stage} className="items-center">
+                    <View className="flex-row items-center">
+                      <View className="mr-1 h-2 w-2 rounded-full" style={{ backgroundColor: stageColors[stage].solid }} />
+                      <Text className="text-[16px] font-bold text-[#17302D]">{stages[stage]}</Text>
+                    </View>
+                    <Text className="mt-0.5 text-[9px] font-medium text-[#758078]">
+                      {stage === "GREEN" ? ">24h" : stage === "YELLOW" ? "≤24h" : stage === "RED" ? "≤2h" : "到点"}
                     </Text>
                   </View>
                 ))}
@@ -288,7 +296,52 @@ function ReminderHome() {
             </Pressable>
             <View className="mt-3 flex-row items-center justify-between">
               <Text className="text-[12px] font-semibold text-[#6F7C75]">锁屏预览 · {selectedBackground.name}</Text>
-              <Text className="text-[11px] font-medium text-[#8B958F]">颜色会随时间变化</Text>
+              <Text className="text-[11px] font-medium text-[#8B958F]">{LOCK_SCREEN_POSITIONS.find((option) => option.id === store.settings.lockScreenPosition)?.label}显示</Text>
+            </View>
+            <View className="mt-4 rounded-[22px] border border-[#E2DED2] bg-[#F9F6EF] p-4">
+              <View className="flex-row items-center justify-between">
+                <View>
+                  <Text className="text-[13px] font-bold text-[#17302D]">锁屏内容位置</Text>
+                  <Text className="mt-1 text-[11px] text-[#7E8981]">避开 Pixel 时钟、天气和底部指纹区</Text>
+                </View>
+                <Ionicons name="resize-outline" size={20} color="#6F7C75" />
+              </View>
+              <View className="mt-4">
+                <View className="h-1 rounded-full bg-[#C9CEC6]">
+                  <View
+                    className="h-1 rounded-full bg-[#6FA77A]"
+                    style={{ width: store.settings.lockScreenPosition === "TOP" ? "16%" : store.settings.lockScreenPosition === "BOTTOM" ? "84%" : "50%" }}
+                  />
+                </View>
+                <View className="-mt-2 flex-row justify-between px-[2px]">
+                  {LOCK_SCREEN_POSITIONS.map((option) => (
+                    <View key={option.id} className="h-5 w-5 items-center justify-center rounded-full bg-[#F9F6EF]">
+                      <View className={`h-3 w-3 rounded-full ${store.settings.lockScreenPosition === option.id ? "bg-[#17302D]" : "bg-[#AEB8AF]"}`} />
+                    </View>
+                  ))}
+                </View>
+                <View className="mt-1 flex-row justify-between">
+                  <Text className="text-[10px] font-medium text-[#7E8981]">上方</Text>
+                  <Text className="text-[10px] font-medium text-[#7E8981]">中间</Text>
+                  <Text className="text-[10px] font-medium text-[#7E8981]">下方</Text>
+                </View>
+              </View>
+              <View className="mt-3 flex-row gap-2">
+                {LOCK_SCREEN_POSITIONS.map((option) => {
+                  const selected = store.settings.lockScreenPosition === option.id;
+                  return (
+                    <Pressable
+                      key={option.id}
+                      onPress={() => void store.updateSettings({ lockScreenPosition: option.id })}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected }}
+                      className={`flex-1 rounded-xl border px-2 py-2.5 ${selected ? "border-[#17302D] bg-[#DDE9E0]" : "border-[#E2DED2] bg-[#F4F1EA]"}`}
+                    >
+                      <Text className={`text-center text-[12px] font-bold ${selected ? "text-[#17302D]" : "text-[#778179]"}`}>{option.label}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
             </View>
             <View className="mt-3 flex-row items-center justify-end gap-5">
               {Platform.OS !== "android" ? (
@@ -332,12 +385,23 @@ function ReminderHome() {
           {store.notificationNotice ? (
             <View className="mt-3 rounded-2xl border border-[#E8D5A8] bg-[#FFF7DF] p-4">
               <Text className="text-[12px] leading-5 text-[#806B38]">{store.notificationNotice}</Text>
-              {Platform.OS === "android" ? (
-                <Pressable onPress={() => setAndroidGuideVisible(true)} className="mt-3 self-start rounded-full bg-[#17302D] px-3 py-2">
-                  <Text className="text-[11px] font-bold text-[#FFF9EA]">查看 Pixel 锁屏通知设置</Text>
-                </Pressable>
-              ) : null}
             </View>
+          ) : null}
+          {Platform.OS === "android" ? (
+            <Pressable
+              onPress={() => setAndroidGuideVisible(true)}
+              accessibilityLabel="打开 Pixel 系统锁屏通知设置引导"
+              className="mt-3 flex-row items-center rounded-2xl border border-[#C9D8CB] bg-[#E8F0E8] px-4 py-3"
+            >
+              <View className="mr-3 h-9 w-9 items-center justify-center rounded-xl bg-[#DDE9E0]">
+                <Ionicons name="settings-outline" size={18} color="#17302D" />
+              </View>
+              <View className="flex-1">
+                <Text className="text-[13px] font-bold text-[#17302D]">系统锁屏通知设置</Text>
+                <Text className="mt-1 text-[11px] leading-4 text-[#53615A]">关闭其他 App 的锁屏通知，为提醒预留清晰位置</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={16} color="#6F7C75" />
+            </Pressable>
           ) : null}
 
           <View className="mt-3">

@@ -2,12 +2,28 @@ import {
   ExpoSpeechRecognitionModule,
   useSpeechRecognitionEvent,
 } from "expo-speech-recognition";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+
+function mergeTranscript(base: string, next: string): string {
+  const left = base.trim();
+  const right = next.trim();
+  if (!left) return right;
+  if (!right) return left;
+  if (right.startsWith(left)) return right;
+  if (left.endsWith(right)) return left;
+  const maxOverlap = Math.min(left.length, right.length);
+  for (let size = maxOverlap; size > 0; size -= 1) {
+    if (left.slice(-size) === right.slice(0, size)) return `${left}${right.slice(size)}`;
+  }
+  return `${left} ${right}`.replace(/\s+/g, " ").trim();
+}
 
 export function useSpeechRecognition(onTranscript?: (transcript: string) => void) {
   const [isListening, setIsListening] = useState(false);
   const [transcript, setTranscript] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const committedTranscript = useRef("");
+  const interimTranscript = useRef("");
 
   useSpeechRecognitionEvent("start", () => {
     setIsListening(true);
@@ -21,9 +37,16 @@ export function useSpeechRecognition(onTranscript?: (transcript: string) => void
   useSpeechRecognitionEvent("result", (event) => {
     const nextTranscript = event.results[0]?.transcript?.trim() ?? "";
     if (nextTranscript) {
-      setTranscript(nextTranscript);
-      // interimResults=true 会在识别过程中持续触发，编辑区因此可以边说边显示文字。
-      onTranscript?.(nextTranscript);
+      if (event.isFinal) {
+        committedTranscript.current = mergeTranscript(committedTranscript.current, nextTranscript);
+        interimTranscript.current = "";
+      } else {
+        interimTranscript.current = nextTranscript;
+      }
+      const accumulated = mergeTranscript(committedTranscript.current, interimTranscript.current);
+      setTranscript(accumulated);
+      // Android 可能每次只返回当前语音片段；向编辑区回传累计全文，避免停顿后前文消失。
+      onTranscript?.(accumulated);
     }
     if (event.isFinal) setIsListening(false);
   });
@@ -48,7 +71,7 @@ export function useSpeechRecognition(onTranscript?: (transcript: string) => void
 
   const start = useCallback(async () => {
     setError(null);
-    setTranscript("");
+    interimTranscript.current = "";
     try {
       const permission = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
       if (!permission.granted) {
@@ -111,5 +134,11 @@ export function useSpeechRecognition(onTranscript?: (transcript: string) => void
     }
   }, []);
 
-  return { isListening, transcript, error, start, stop, cancel };
+  const resetTranscript = useCallback(() => {
+    committedTranscript.current = "";
+    interimTranscript.current = "";
+    setTranscript("");
+  }, []);
+
+  return { isListening, transcript, error, start, stop, cancel, resetTranscript };
 }

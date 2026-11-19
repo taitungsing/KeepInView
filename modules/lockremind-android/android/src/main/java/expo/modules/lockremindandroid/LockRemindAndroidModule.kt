@@ -58,6 +58,7 @@ class LockRemindAndroidModule : Module() {
     val canvas = Canvas(bitmap)
     val backgroundId = payload["backgroundId"] as? String ?: "mist-lines"
     val displayMode = payload["displayMode"] as? String ?: "TEXT_SYMBOL"
+    val lockScreenPosition = payload["lockScreenPosition"] as? String ?: "CENTER"
     val backgroundUri = payload["backgroundUri"] as? String
     if (!drawCustomBackground(canvas, backgroundUri, width, height)) {
       canvas.drawColor(backgroundColor(backgroundId))
@@ -75,59 +76,62 @@ class LockRemindAndroidModule : Module() {
       typeface = android.graphics.Typeface.create("sans", android.graphics.Typeface.NORMAL)
     }
 
-    // Pixel 锁屏上方通常由大时钟、天气和通知占用；标题和事项整体下移到中部安全区。
-    ink.textSize = 30f
-    canvas.drawText("锁屏提醒", 58f, 382f, ink)
-    muted.textSize = 21f
-    canvas.drawText("保持清楚，也保持一点隐私", 58f, 418f, muted)
-
     val items = payload["items"] as? List<*> ?: emptyList<Any?>()
     val showText = displayMode == "TEXT" || displayMode == "TEXT_SYMBOL"
     val showSymbol = displayMode == "SYMBOL" || displayMode == "TEXT_SYMBOL"
-    val rowHeight = 104f
-    val firstTop = 472f
+    val cardHeight = 104f
+    val rowHeight = 116f
+    val firstTop = when (lockScreenPosition) {
+      "TOP" -> 430f
+      "BOTTOM" -> 900f
+      else -> 620f
+    }
+
+    // 标题跟随事项组移动，避免固定在 Pixel 大时钟区域。
+    ink.textSize = 26f
+    canvas.drawText("锁屏提醒", 38f, firstTop - 24f, ink)
+    muted.textSize = 18f
+    canvas.drawText("保持清楚，也保持一点隐私", 38f, firstTop + 2f, muted)
 
     items.take(10).forEachIndexed { index, rawItem ->
       val item = rawItem as? Map<*, *> ?: return@forEachIndexed
-      val top = firstTop + index * rowHeight
+      val top = firstTop + 28f + index * rowHeight
       val statusColor = item["statusColor"] as? String ?: "#6FA77A"
       val text = (item["text"] as? String ?: "").take(10)
       val symbol = item["symbol"] as? String ?: "•"
       val time = item["time"] as? String ?: "未设时间"
 
       val card = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.argb(218, 255, 252, 246)
+        color = Color.argb(222, 255, 252, 246)
       }
-      canvas.drawRoundRect(RectF(42f, top, width - 42f, top + 82f), 22f, 22f, card)
+      canvas.drawRoundRect(RectF(24f, top, width - 24f, top + cardHeight), 24f, 24f, card)
 
       val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor(statusColor) }
-      canvas.drawCircle(70f, top + 41f, 10f, dot)
+      canvas.drawCircle(58f, top + 38f, 11f, dot)
 
-      var contentX = 98f
+      var contentX = 84f
       if (showSymbol) {
-        ink.textSize = if (symbol.length > 2) 25f else 30f
-        canvas.drawText(symbol.take(3), contentX, top + 51f, ink)
-        contentX += 60f
+        ink.textSize = if (symbol.length > 2) 28f else 34f
+        canvas.drawText(symbol.take(3), contentX, top + 49f, ink)
+        contentX += 62f
       }
       if (showText) {
-        ink.textSize = 27f
-        val availableRight = width - 300f
-        val title = text.take(10)
-        var visibleTitle = title
-        while (visibleTitle.length > 1 && contentX + ink.measureText(visibleTitle) > availableRight) {
+        ink.textSize = 34f
+        val maxTextWidth = width - contentX - 50f
+        var visibleTitle = text
+        while (visibleTitle.length > 1 && ink.measureText(visibleTitle) > maxTextWidth) {
           visibleTitle = visibleTitle.dropLast(1)
         }
-        canvas.drawText(visibleTitle, contentX, top + 51f, ink)
+        canvas.drawText(visibleTitle, contentX, top + 49f, ink)
       }
 
-      muted.textSize = 20f
-      muted.textAlign = Paint.Align.RIGHT
-      canvas.drawText(time.take(18), width - 66f, top + 49f, muted)
-      muted.textAlign = Paint.Align.LEFT
+      muted.textSize = 22f
+      val timeX = if (showSymbol) 146f else 84f
+      canvas.drawText(time.take(20), timeX, top + 83f, muted)
     }
     if (items.isEmpty()) {
       muted.textSize = 24f
-      canvas.drawText("暂时没有要显示的提醒", 58f, firstTop + 50f, muted)
+      canvas.drawText("暂时没有要显示的提醒", 38f, firstTop + 80f, muted)
     }
     return bitmap
   }

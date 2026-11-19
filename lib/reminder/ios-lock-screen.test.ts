@@ -3,6 +3,7 @@ import { buildIosWidgetLines, createIosLockScreenPayload } from "./ios-lock-scre
 
 const settings = (displayMode: "TEXT" | "SYMBOL" | "TEXT_SYMBOL") => ({
   displayMode,
+  lockScreenPosition: "CENTER" as const,
   backgroundId: "mist-lines",
   customBackgroundUri: null,
   notificationsEnabled: true,

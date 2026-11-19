@@ -2,7 +2,7 @@
 
 ## 1. 技术栈侦测登记
 
-- 最后侦测日期：2026-11-17
+- 最后侦测日期：2026-11-20
 - 数据模式：多模式；产品事项使用纯本地 AsyncStorage，starter 服务保留 Drizzle/MySQL 用户表
 - 数据库引擎与版本：MySQL（starter 配置；本轮未新增或修改数据库表）
 - ORM / SDK：Drizzle ORM `drizzle-orm`，版本以 `package.json` 为准
@@ -16,7 +16,7 @@
 | 数据实体/Key | TypeScript 类型来源 | 存储来源 | Schema 版本 | 迁移策略 | 异常捕获与降级 |
 |---|---|---|---|---|---|
 | `lockremind.todo-items.v2` | `lib/reminder/types.ts` → `TodoItem[]` | React Native AsyncStorage JSON | v2 | `migrateItem()` 兼容 `occurAt`、旧 `symbolId`/label 和缺失字段 | 加载失败显示错误并提供重新读取 |
-| `lockremind.display-settings.v1` | `lib/reminder/types.ts` → `DisplaySettings` | React Native AsyncStorage JSON | v1 | 与 `DEFAULT_DISPLAY_SETTINGS` 合并，兼容缺失设置 | 加载失败回退默认设置 |
+| `lockremind.display-settings.v1` | `lib/reminder/types.ts` → `DisplaySettings` | React Native AsyncStorage JSON | v1 | 与 `DEFAULT_DISPLAY_SETTINGS` 合并；`lockScreenPosition` 缺失或非法时回退 `CENTER` | 加载失败回退默认设置 |
 | 自定义背景文件 | `DisplaySettings.customBackgroundUri` | Expo FileSystem 文档目录 | 本地资源 v1 | 选择时复制；移除时删除；旧 URI 继续可预览 | 复制/读取失败保留内置背景 |
 
 ### TodoItem 字段
@@ -37,6 +37,10 @@
 
 在既有 `lockremind.todo-items.v2` JSON 中加入兼容字段 `showOnLockScreen`；旧记录缺失时由 `migrateItem()` 解释为 `true`。关闭只影响通知与锁屏/原生投影，不改变事项的 ACTIVE 状态。保存入口使用 `truncateReminderText()` 取前 10 个 Unicode 字符；日期与时刻仍保存为内部规范化值。
 
+### CHANGE-012 数据策略
+
+在既有 `lockremind.display-settings.v1` JSON 中增加应用层字段 `DisplaySettings.lockScreenPosition`，允许值为 `TOP`、`CENTER`、`BOTTOM`，默认值为 `CENTER`。这是本地显示偏好，不新增数据库表、不改变事项实体、不上传服务端；旧设置缺失或非法时由 `normalizeDisplaySettings()` 安全回退为 `CENTER`。
+
 ## 3. 正式数据库表登记
 
 ### 表：`users`（starter 保留表，非产品事项数据）
@@ -55,3 +59,4 @@
 | 2026-11-17 | 本地存储 | 登记 CHANGE-008 对现有事项字段的解析与符号映射变化；无新增 key | `lib/reminder/types.ts`、`hooks/use-reminder-store.ts` | `pnpm check`、`pnpm test` | 旧 symbol label 兼容；回滚代码不删除本地数据 |
 | 2026-11-17 | 本地存储 | CHANGE-009 仅改变日期/时刻输入展示与校验；内部字段和 schema 版本不变 | `lib/reminder/rules.ts`、`components/edit-reminder-sheet.tsx` | `pnpm check`、`pnpm test` | 兼容旧 `YYYY-MM-DD`/`HH:mm` 数据；回滚不删除本地数据 |
 | 2026-11-18 | 本地存储 | CHANGE-010 增加 `showOnLockScreen` 兼容字段和 10 字短提醒保存规则；无新 key | `lib/reminder/types.ts`、`hooks/use-reminder-store.ts`、`lib/reminder/rules.ts` | 待本轮最终检查 | 旧记录默认开启；回滚代码不删除本地数据 |
+| 2026-11-20 | 本地存储 | CHANGE-012 增加 `DisplaySettings.lockScreenPosition` 三档位置偏好；无新 key，旧设置安全回退 | `lib/reminder/types.ts`、`lib/reminder/backgrounds.ts`、`hooks/use-reminder-store.ts` | 待本轮最终检查 | 仅影响预览和 Android 壁纸布局；回滚代码不删除本地数据 |

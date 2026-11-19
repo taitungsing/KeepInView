@@ -11,7 +11,7 @@ import {
 } from "@/lib/reminder/rules";
 import { rebuildReminderNotifications } from "@/lib/reminder/notifications";
 import { getReminderSymbol } from "@/lib/reminder/symbols";
-import type { DisplaySettings, SymbolType, TodoItem } from "@/lib/reminder/types";
+import type { DisplaySettings, LockScreenPosition, SymbolType, TodoItem } from "@/lib/reminder/types";
 
 const ITEMS_KEY = "lockremind.todo-items.v2";
 const SETTINGS_KEY = "lockremind.display-settings.v1";
@@ -82,6 +82,15 @@ function sortItems(items: TodoItem[]): TodoItem[] {
   });
 }
 
+function normalizeDisplaySettings(raw: unknown): DisplaySettings {
+  const value = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const lockScreenPosition: LockScreenPosition =
+    value.lockScreenPosition === "TOP" || value.lockScreenPosition === "BOTTOM" || value.lockScreenPosition === "CENTER"
+      ? value.lockScreenPosition
+      : "CENTER";
+  return { ...DEFAULT_DISPLAY_SETTINGS, ...value, lockScreenPosition } as DisplaySettings;
+}
+
 function isValidInput(input: Pick<NewTodoInput, "text" | "occurDate" | "occurTime" | "repeatDaily">): boolean {
   if (!input.text.trim()) return false;
   if (input.occurDate && !parseDateInput(input.occurDate)) return false;
@@ -128,9 +137,7 @@ export function useReminderStore() {
       const migratedItems = Array.isArray(parsedItems)
         ? parsedItems.map(migrateItem).filter((item): item is TodoItem => Boolean(item))
         : [];
-      const nextSettings = storedSettings
-        ? (JSON.parse(storedSettings) as DisplaySettings)
-        : DEFAULT_DISPLAY_SETTINGS;
+      const nextSettings = normalizeDisplaySettings(storedSettings ? JSON.parse(storedSettings) : null);
       setItems(sortItems(migratedItems));
       setSettings({ ...DEFAULT_DISPLAY_SETTINGS, ...nextSettings });
     } catch {

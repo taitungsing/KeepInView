@@ -5,6 +5,7 @@ type DisplayMode = "TEXT" | "SYMBOL" | "TEXT_SYMBOL";
 
 const settings = (displayMode: DisplayMode) => ({
   displayMode,
+  lockScreenPosition: "CENTER" as const,
   backgroundId: "mist-lines",
   customBackgroundUri: null,
   notificationsEnabled: true,
@@ -41,6 +42,11 @@ describe("Android lock-screen projection", () => {
     const payload = createAndroidWallpaperPayload([item(), item({ id: "local-only", showOnLockScreen: false })], settings("TEXT_SYMBOL"));
     expect(payload.items).toHaveLength(1);
     expect(payload.items[0].id).toBe("item-1");
+  });
+
+  it("passes the persisted lock-screen position to the native payload", () => {
+    const payload = createAndroidWallpaperPayload([item()], { ...settings("TEXT_SYMBOL"), lockScreenPosition: "BOTTOM" });
+    expect(payload.lockScreenPosition).toBe("BOTTOM");
   });
 
   it("keeps hidden fields out of the symbol-only widget projection", () => {

@@ -38,6 +38,7 @@ export const BACKGROUNDS: ReminderBackground[] = [
 
 export const DEFAULT_DISPLAY_SETTINGS: DisplaySettings = {
   displayMode: "TEXT_SYMBOL",
+  lockScreenPosition: "CENTER",
   backgroundId: BACKGROUNDS[0].id,
   customBackgroundUri: null,
   notificationsEnabled: true,

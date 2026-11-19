@@ -22,6 +22,7 @@ export function ReminderPreview({ items, settings, expanded = false, onPublish, 
   const presentation = getBackgroundPresentation(background.id);
   const projection = getDisplayProjection(settings.displayMode);
   const visibleItems = expanded ? items : items.slice(0, 3);
+  const contentPosition = settings.lockScreenPosition === "TOP" ? "flex-start" : settings.lockScreenPosition === "BOTTOM" ? "flex-end" : "center";
 
   return (
     <View
@@ -40,7 +41,7 @@ export function ReminderPreview({ items, settings, expanded = false, onPublish, 
         source={background.source}
         resizeMode="cover"
         imageStyle={{ opacity: 0.92 }}
-        style={{ minHeight: expanded ? 280 : 222, justifyContent: "flex-end" }}
+        style={{ minHeight: expanded ? 280 : 222, justifyContent: contentPosition }}
       >
         <View className="p-5" style={{ backgroundColor: `rgba(255,255,255,${presentation.contentOverlayOpacity})` }}>
           <View className="mb-5 flex-row items-start justify-between">

@@ -2,11 +2,11 @@
 
 ## 基线
 
-- 产品规格：`SPEC-lockscreen-reminder-wallpaper v0.9`
+- 产品规格：`SPEC-lockscreen-reminder-wallpaper v0.10`
 - 实现环境：Manus Cloud Mobile
 - 技术栈：Expo Router + React Native + TypeScript + NativeWind；后续按需接入 Android/iOS 原生适配
 - 数据边界：事项、设置和本地资源优先存储在设备端；不创建 App 自有账号、不做事项云同步、不上传自定义图片；托管 starter 的服务层只保留模板能力，不作为产品事项数据源
-- 当前切片：`CHANGE-011`
+- 当前切片：`CHANGE-012`
 
 ## 产品范围保留
 
@@ -27,6 +27,7 @@ CHANGE-004 已实现本机通知的共享调度层、通知正文隐私投影、
 - `lib/reminder/backgrounds.ts`：将内置背景与自定义背景统一为同一预览资源契约，并为自定义图提供高反差默认前景色。
 - `hooks/`：本机事项存储 hook，使用 `@react-native-async-storage/async-storage`，统一加载、保存、恢复和错误状态。
 - `showOnLockScreen`：事项级锁屏同步开关；缺失旧字段默认开启，关闭不完成/不删除，只从通知、Android 壁纸、WidgetKit 和锁屏预览候选中移除。
+- `DisplaySettings.lockScreenPosition`：本地全局锁屏内容位置偏好，允许 `TOP`、`CENTER`、`BOTTOM`，旧设置缺失或非法时回退 `CENTER`；首页预览与 Android Canvas 共用此字段。
 - `assets/`：启动图标和后续内置壁纸资源；当前切片的抽象背景用共享组件绘制，避免引入未验证的图像依赖。
 - `app.config.ts`：保留 starter 生成的 appSlug、scheme、Android/iOS 标识，声明 `SET_WALLPAPER` 和 iOS 照片权限；原生实现通过本地 Expo Module 进入 development build。
 
@@ -73,6 +74,7 @@ CHANGE-004 已实现本机通知的共享调度层、通知正文隐私投影、
 9. `CHANGE-009`：面向当天或未来几天提醒的紧凑日期/时刻输入；日期默认 `MMDD`、可选 `YYYYMMDD`，时刻 `HHmm`，内部继续规范化保存。
 10. `CHANGE-010`：根据 APK 真机反馈修复中文日期时刻清理、10 字短提醒、符号目录、锁屏同步开关、多事项预览、平台图标入口、键盘生命周期、自定义背景刷新和 Android Module 构建配置。
 11. `CHANGE-011`：Pixel Android 反馈修复：预览标题栏深墨绿发布胶囊、状态数量/含义合并、Android 壁纸中部安全区单行布局（最多 10 条）、中文月日显示、Pixel 通知设置引导、2 秒语音停顿与实时中间结果、折叠符号分类、Emoji 面板、直接完成叉号和版本化自定义背景资源。
+12. `CHANGE-012`：v0.10 Android 真机反馈：累计语音中间结果并回填日期/时刻、紧凑格式提示、取消固定 Emoji 面板、重做状态摘要、增加锁屏内容三档位置滑杆、固定显示 Pixel 系统通知入口、Android 两行大字卡片。
 
 ## 本轮完成定义
 
@@ -85,3 +87,4 @@ CHANGE-004 已实现本机通知的共享调度层、通知正文隐私投影、
 - 事项数据不写入服务端 API；原始语音、本地图片和事项文本不上传到产品后端。
 - Android 原生壁纸将事项绘制在约 `y=472..1536` 的中部安全区，单行卡片显示状态点、符号/文字和右侧中文月日时刻；静态壁纸的状态颜色在“发布”时按当前设备时间计算。
 - 自定义背景使用带时间戳的应用文档资源 URI；替换时切换到新 URI 后清理旧文件，避免同一路径图片缓存残留。
+- `DisplaySettings.lockScreenPosition` 缺失/非法时回退 `CENTER`；首页预览和 Android 发布使用同一位置；Android 每条卡片使用两行布局，第一行放符号/10 字事项，第二行放 `X月X日 HH:mm`，最多绘制 10 条并通过位置档位避开 Pixel 时钟与指纹区。
