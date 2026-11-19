@@ -4,11 +4,11 @@
 
 - **规格 ID**：`SPEC-lockscreen-reminder-wallpaper`
 - **版本**：`v0.9`
-- **状态**：`AWAITING_CONFIRMATION`
+- **状态**：`CONFIRMED`（用户已明确确认并开始 Android 开发）
 - **基线**：已确认并实现至 `v0.8 / CHANGE-010`
 - **目标切片**：`CHANGE-011`
 - **平台**：当前只实施 Android APK；iOS 延后，不进入本轮代码范围
-- **实现门禁**：本规格确认前不修改 App 代码
+- **实现门禁**：已通过；本轮代码按 `CHANGE-011` 受控实施
 
 ## 1. 用户确认范围
 
@@ -115,4 +115,4 @@ Android 壁纸事项改为紧凑单行布局：颜色点、代表符号、最多
 
 ## 6. 确认请求
 
-请明确回复：**“确认 SPEC-lockscreen-reminder-wallpaper v0.9 并开始 Android 开发”**，或指出需要修改的条款。确认前不修改 App 代码。
+**确认记录**：用户已明确回复“确认 SPEC-lockscreen-reminder-wallpaper v0.9 并开始 Android 开发”，随后进入 `CHANGE-011` 实施。

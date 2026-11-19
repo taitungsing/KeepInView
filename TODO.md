@@ -16,7 +16,7 @@
 
 ## CHANGE-011：v0.9 Pixel Android 反馈修复
 
-**状态：代码实现完成，等待 Android development build 真机回归；Cloud checkpoint 待保存**
+**状态：代码实现完成；Cloud checkpoint `a35ec81` 已保存；等待 Android development build 真机回归**
 
 - [x] 预览标题栏接入深墨绿色“发布到壁纸”胶囊按钮；移除独占一行的 Android 图标入口。
 - [x] 状态摘要合并为数量与含义：绿色 `>24h`、黄色 `≤24h`、红色 `≤2h`、灰色“到点”。
@@ -26,6 +26,6 @@
 - [x] 符号按类别折叠，补充健身、还款、通用黑点；笑脸入口改为 Emoji 面板，汉字入口改为“字”。
 - [x] 事项卡片用勾选同步开关 + 叉号完成动作；删除保留在编辑弹窗的二次确认路径。
 - [x] 自定义背景切换到时间戳版本 URI，并在替换/删除时清理旧本地文件，避免旧 APK/同一路径缓存继续显示。
-- [x] `pnpm exec tsc --noEmit`、`pnpm test`（54 passed，1 skipped）、`pnpm lint`、`git diff --check` 通过；扩展中文口语样例已人工核对。
+- [x] `pnpm check`、`pnpm test`（54 passed，1 skipped）、`pnpm lint`、`git diff --check` 通过；扩展中文口语样例已人工核对。
 
 真实 Pixel APK、WallpaperManager 权限、锁屏占位冲突、第三方输入法的实际停顿行为和相册文件删除仍为 `NOT_TESTED`。

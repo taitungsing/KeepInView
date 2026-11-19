@@ -37,6 +37,7 @@
 ## 实施结果
 
 - **代码改动**：主屏幕发布胶囊和状态图例、编辑弹窗折叠分类/Emoji 面板/键盘避让、卡片勾选与叉号、语音 hook/parser、中文日期规则、版本化自定义背景、Android Canvas 中部单行布局、Pixel 通知设置引导。
-- **自动检查**：`pnpm exec tsc --noEmit` PASS；`pnpm test` PASS（54 passed，1 skipped）；`pnpm lint` PASS；`git diff --check` PASS；`pnpm expo export --platform web` PASS；Metro 8081 返回 200，API 3000 监听正常。
+- **自动检查**：`pnpm check` PASS；`pnpm test` PASS（54 passed，1 skipped）；`pnpm lint` PASS；`git diff --check` PASS；`pnpm expo export --platform web` PASS；Metro 8081 返回 200，API 3000 监听正常。
 - **语音样例**：后天、下下周三、再过 2 天、凌晨、下午和“3 个字”均已解析到预期日期/时刻；编辑区通过 `rawTranscript` 保留完整原始语句，存储层继续按 v0.9 锁屏规则截取前 10 个字符。
 - **NOT_TESTED**：真实 Pixel APK 安装与 WallpaperManager 系统权限；Pixel 时钟/天气/第三方通知遮挡效果；微信输入法和 Gboard 的实际 2 秒停顿/中间结果；真实相册 URI 变更和文件删除；旧 APK 升级不清除应用数据时的历史资源迁移。
+- **Cloud checkpoint**：`a35ec81`（本次记录更新后需生成新的 checkpoint 提交）。
