@@ -22,6 +22,7 @@ export function useSpeechRecognition(onTranscript?: (transcript: string) => void
     const nextTranscript = event.results[0]?.transcript?.trim() ?? "";
     if (nextTranscript) {
       setTranscript(nextTranscript);
+      // interimResults=true 会在识别过程中持续触发，编辑区因此可以边说边显示文字。
       onTranscript?.(nextTranscript);
     }
     if (event.isFinal) setIsListening(false);
@@ -57,10 +58,34 @@ export function useSpeechRecognition(onTranscript?: (transcript: string) => void
       ExpoSpeechRecognitionModule.start({
         lang: "zh-CN",
         interimResults: true,
-        continuous: false,
+        // Android 13+ 上允许连续会话；额外的 endpointer 参数把短暂停顿放宽到约 2 秒。
+        continuous: true,
         maxAlternatives: 1,
         addsPunctuation: true,
-        contextualStrings: ["月", "日", "点", "分", "会议", "约会", "考试", "买票", "关灯"],
+        androidIntentOptions: {
+          EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS: 2000,
+          EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS: 2000,
+          EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS: 300,
+        },
+        contextualStrings: [
+          "月",
+          "日",
+          "点",
+          "时",
+          "分",
+          "个字",
+          "今天",
+          "明天",
+          "后天",
+          "大后天",
+          "本周",
+          "下周",
+          "会议",
+          "约会",
+          "考试",
+          "买票",
+          "关灯",
+        ],
       });
       return true;
     } catch {
@@ -86,12 +111,5 @@ export function useSpeechRecognition(onTranscript?: (transcript: string) => void
     }
   }, []);
 
-  return {
-    isListening,
-    transcript,
-    error,
-    start,
-    stop,
-    cancel,
-  };
+  return { isListening, transcript, error, start, stop, cancel };
 }

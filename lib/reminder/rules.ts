@@ -123,8 +123,14 @@ export function formatOccurrence(
   now = new Date(),
 ): string {
   if (item.repeatDaily && item.occurTime) return `每日 ${item.occurTime}`;
-  if (item.occurDate && item.occurTime) return `${item.occurDate.slice(5)} · ${item.occurTime}`;
-  if (item.occurDate) return `${item.occurDate.slice(5)} · 时刻待补`;
+  const chineseDate = item.occurDate
+    ? (() => {
+        const [, month, day] = item.occurDate.split("-");
+        return `${Number(month)}月${Number(day)}日`;
+      })()
+    : null;
+  if (chineseDate && item.occurTime) return `${chineseDate} · ${item.occurTime}`;
+  if (chineseDate) return `${chineseDate} · 时刻待补`;
   if (item.occurTime) return `时间 ${item.occurTime} · 日期待补`;
   return "未设时间";
 }
@@ -135,12 +141,7 @@ export function formatOccurrenceFromNow(
 ): string {
   const occurrence = getOccurrenceAt(item, now);
   if (!occurrence) return formatOccurrence(item, now);
-  return new Intl.DateTimeFormat("zh-CN", {
-    month: "numeric",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(occurrence);
+  return `${occurrence.getMonth() + 1}月${occurrence.getDate()}日 ${String(occurrence.getHours()).padStart(2, "0")}:${String(occurrence.getMinutes()).padStart(2, "0")}`;
 }
 
 export function isValidBadge(value: string): boolean {
@@ -159,5 +160,5 @@ export const stageColors: Record<ColorStage, { solid: string; soft: string; labe
   GREEN: { solid: "#6FA77A", soft: "#E5F0E5", label: "从容" },
   YELLOW: { solid: "#C79C4A", soft: "#F7EFD9", label: "临近" },
   RED: { solid: "#C96857", soft: "#F8E4DF", label: "紧迫" },
-  GRAY: { solid: "#8D9591", soft: "#E9ECEA", label: "已到" },
+  GRAY: { solid: "#8D9591", soft: "#E9ECEA", label: "到点" },
 };

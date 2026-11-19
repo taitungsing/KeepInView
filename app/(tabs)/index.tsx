@@ -5,6 +5,7 @@ import {
   Image,
   Keyboard,
   KeyboardAvoidingView,
+  Linking,
   Modal,
   Platform,
   Pressable,
@@ -57,9 +58,9 @@ function ReminderHome() {
   const [iosBusy, setIosBusy] = useState(false);
   const [iosGuideVisible, setIosGuideVisible] = useState(false);
   const [iosGuideMessage, setIosGuideMessage] = useState("先生成一张适合锁屏的提醒图片。");
+  const [androidGuideVisible, setAndroidGuideVisible] = useState(false);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   const [previewVisible, setPreviewVisible] = useState(false);
-  const [actionTarget, setActionTarget] = useState<TodoItem | null>(null);
 
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 60_000);
@@ -95,7 +96,7 @@ function ReminderHome() {
   async function saveQuickText() {
     const draft = parseSpeechTranscript(quickText, new Date());
     const saved = await store.addItem({
-      text: draft.parsedText || quickText,
+      text: draft.rawTranscript || draft.parsedText || quickText,
       occurDate: draft.parsedDate,
       occurTime: draft.parsedTime,
       isImportant: false,
@@ -127,8 +128,10 @@ function ReminderHome() {
         quality: 0.88,
       });
       if (result.canceled || !result.assets[0]?.uri) return;
+      const previousUri = store.settings.customBackgroundUri;
       const persisted = await persistCustomBackground(result.assets[0].uri);
       await store.updateSettings({ backgroundId: CUSTOM_BACKGROUND_ID, customBackgroundUri: persisted.uri });
+      if (previousUri && previousUri !== persisted.uri) removeCustomBackground(previousUri);
       setFeedback("自定义背景已保存；预览中的上下安全区会尽量避开重要内容");
     } catch {
       setFeedback("图片暂时无法使用，请换一张图片再试");
@@ -260,12 +263,14 @@ function ReminderHome() {
               <Text className="text-[12px] font-medium text-[#758078]">{formatToday()}</Text>
             </View>
             <View className="items-end">
-              <Text className="text-[11px] font-semibold uppercase tracking-[1px] text-[#758078]">状态</Text>
-              <View className="mt-2 flex-row gap-2">
+              <Text className="text-[11px] font-semibold uppercase tracking-[1px] text-[#758078]">状态 · 数量 / 含义</Text>
+              <View className="mt-2 flex-row flex-wrap justify-end gap-x-2 gap-y-1">
                 {(["GREEN", "YELLOW", "RED", "GRAY"] as const).map((stage) => (
                   <View key={stage} className="flex-row items-center">
                     <View className="mr-1 h-2 w-2 rounded-full" style={{ backgroundColor: stageColors[stage].solid }} />
-                    <Text className="text-[11px] font-semibold text-[#758078]">{stages[stage]}</Text>
+                    <Text className="text-[10px] font-semibold text-[#758078]">
+                      {stages[stage]} · {stage === "GREEN" ? ">24h" : stage === "YELLOW" ? "≤24h" : stage === "RED" ? "≤2h" : "到点"}
+                    </Text>
                   </View>
                 ))}
               </View>
@@ -274,33 +279,18 @@ function ReminderHome() {
 
           <View className="mt-6">
             <Pressable onPress={() => setPreviewVisible(true)} accessibilityLabel="打开完整锁屏预览">
-              <ReminderPreview items={lockScreenItems} settings={store.settings} />
+              <ReminderPreview
+                items={lockScreenItems}
+                settings={store.settings}
+                onPublish={Platform.OS === "android" ? () => void applyAndroidWallpaper() : undefined}
+                publishBusy={wallpaperBusy}
+              />
             </Pressable>
             <View className="mt-3 flex-row items-center justify-between">
               <Text className="text-[12px] font-semibold text-[#6F7C75]">锁屏预览 · {selectedBackground.name}</Text>
               <Text className="text-[11px] font-medium text-[#8B958F]">颜色会随时间变化</Text>
             </View>
-            <View className="mt-3 flex-row items-center justify-center gap-5">
-              {Platform.OS !== "ios" ? (
-                <Pressable
-                  onPress={() => void applyAndroidWallpaper()}
-                  disabled={wallpaperBusy}
-                  accessibilityLabel="一键应用到 Android 锁屏"
-                  style={({ pressed }) => ({
-                    opacity: wallpaperBusy ? 0.55 : pressed ? 0.72 : 1,
-                    height: 56,
-                    width: 56,
-                    alignItems: "center",
-                    justifyContent: "center",
-                    borderRadius: 18,
-                    borderWidth: 1,
-                    borderColor: "#17302D",
-                    backgroundColor: "#E3ECE5",
-                  })}
-                >
-                  <Ionicons name="logo-android" size={28} color="#17302D" />
-                </Pressable>
-              ) : null}
+            <View className="mt-3 flex-row items-center justify-end gap-5">
               {Platform.OS !== "android" ? (
                 <Pressable
                   onPress={() => void prepareIosWallpaper()}
@@ -325,7 +315,7 @@ function ReminderHome() {
           </View>
 
           <View className="mt-7 flex-row items-center justify-between">
-            <Text className="text-[18px] font-bold text-[#17302D]">当前提醒</Text>
+            <Text className="text-[18px] font-bold text-[#17302D]">编辑提醒</Text>
             <Pressable onPress={() => openNewItem()} hitSlop={10} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
               <Text className="text-[13px] font-bold text-[#567A63]">+ 新建</Text>
             </Pressable>
@@ -342,6 +332,11 @@ function ReminderHome() {
           {store.notificationNotice ? (
             <View className="mt-3 rounded-2xl border border-[#E8D5A8] bg-[#FFF7DF] p-4">
               <Text className="text-[12px] leading-5 text-[#806B38]">{store.notificationNotice}</Text>
+              {Platform.OS === "android" ? (
+                <Pressable onPress={() => setAndroidGuideVisible(true)} className="mt-3 self-start rounded-full bg-[#17302D] px-3 py-2">
+                  <Text className="text-[11px] font-bold text-[#FFF9EA]">查看 Pixel 锁屏通知设置</Text>
+                </Pressable>
+              ) : null}
             </View>
           ) : null}
 
@@ -353,8 +348,8 @@ function ReminderHome() {
                   item={item}
                   stage={getColorStage(item, now)}
                   onToggleSync={() => void store.updateItem(item.id, { showOnLockScreen: !item.showOnLockScreen })}
+                  onComplete={() => void completeItem(item)}
                   onPress={() => openEditItem(item)}
-                  onMore={() => setActionTarget(item)}
                 />
               ))
             ) : (
@@ -602,36 +597,6 @@ function ReminderHome() {
         </View>
       </Modal>
 
-      <Modal visible={Boolean(actionTarget)} transparent animationType="fade" onRequestClose={() => setActionTarget(null)}>
-        <View className="flex-1 items-center justify-center bg-black/35 px-7">
-          <View className="w-full rounded-[26px] bg-[#FFFCF6] p-5">
-            <Text className="text-[18px] font-bold text-[#17302D]">事项操作</Text>
-            <Text className="mt-2 text-[13px] leading-5 text-[#758078]" numberOfLines={2}>{actionTarget?.text}</Text>
-            <Pressable
-              onPress={() => {
-                if (actionTarget) void completeItem(actionTarget);
-                setActionTarget(null);
-              }}
-              className="mt-5 rounded-2xl bg-[#DDE9E0] py-3"
-            >
-              <Text className="text-center text-[13px] font-bold text-[#17302D]">标记完成</Text>
-            </Pressable>
-            <Pressable
-              onPress={() => {
-                setDeleteTarget(actionTarget);
-                setActionTarget(null);
-              }}
-              className="mt-3 rounded-2xl bg-[#F8E4DF] py-3"
-            >
-              <Text className="text-center text-[13px] font-bold text-[#A65D4C]">删除事项</Text>
-            </Pressable>
-            <Pressable onPress={() => setActionTarget(null)} className="mt-3 rounded-2xl bg-[#F0EEE6] py-3">
-              <Text className="text-center text-[13px] font-bold text-[#6F7C75]">取消</Text>
-            </Pressable>
-          </View>
-        </View>
-      </Modal>
-
       <Modal visible={Boolean(deleteTarget)} transparent animationType="fade" onRequestClose={() => setDeleteTarget(null)}>
         <View className="flex-1 items-center justify-center bg-black/35 px-7">
           <View className="w-full rounded-[26px] bg-[#FFFCF6] p-5">
@@ -664,6 +629,38 @@ function ReminderHome() {
             </Pressable>
           </View>
         </Pressable>
+      </Modal>
+
+      <Modal visible={androidGuideVisible} transparent animationType="slide" onRequestClose={() => setAndroidGuideVisible(false)}>
+        <View className="flex-1 justify-end bg-black/35">
+          <View className="rounded-t-[28px] bg-[#FFFCF6] px-5 pb-8 pt-5">
+            <View className="flex-row items-center justify-between">
+              <View>
+                <Text className="text-[19px] font-bold text-[#17302D]">Pixel 锁屏通知设置</Text>
+                <Text className="mt-1 text-[12px] text-[#7E8981]">关闭其他 App 的锁屏通知，可为提醒预留中间安全区</Text>
+              </View>
+              <Pressable onPress={() => setAndroidGuideVisible(false)} hitSlop={10}>
+                <Ionicons name="close" size={22} color="#6F7C75" />
+              </Pressable>
+            </View>
+            <View className="mt-5 gap-3">
+              <Text className="text-[13px] font-semibold text-[#17302D]">关闭指定 App 的锁屏通知</Text>
+              <Text className="text-[13px] leading-5 text-[#53615A]">1. 打开系统设置。</Text>
+              <Text className="text-[13px] leading-5 text-[#53615A]">2. 进入“通知”。</Text>
+              <Text className="text-[13px] leading-5 text-[#53615A]">3. 打开“应用通知”。</Text>
+              <Text className="text-[13px] leading-5 text-[#53615A]">4. 选择要调整的 App。</Text>
+              <Text className="text-[13px] leading-5 text-[#53615A]">5. 关闭“不希望出现在锁屏的 App 通知”。</Text>
+              <Text className="mt-2 text-[13px] font-semibold text-[#17302D]">如果要全部隐藏锁屏通知</Text>
+              <Text className="text-[13px] leading-5 text-[#53615A]">在“通知”中打开“锁屏界面上的通知”，再关闭“在锁屏界面上显示通知”。</Text>
+            </View>
+            <Pressable onPress={() => void Linking.openSettings()} className="mt-5 rounded-2xl bg-[#DDE9E0] py-3">
+              <Text className="text-center text-[13px] font-bold text-[#17302D]">打开本 App 系统设置</Text>
+            </Pressable>
+            <Pressable onPress={() => setAndroidGuideVisible(false)} className="mt-3 rounded-2xl bg-[#17302D] py-3">
+              <Text className="text-center text-[13px] font-bold text-[#FFF9EA]">知道了</Text>
+            </Pressable>
+          </View>
+        </View>
       </Modal>
 
       <Modal visible={iosGuideVisible} transparent animationType="slide" onRequestClose={() => setIosGuideVisible(false)}>

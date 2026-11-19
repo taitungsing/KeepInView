@@ -64,17 +64,19 @@ export function EditReminderSheet({
   const [customSymbolInput, setCustomSymbolInput] = useState(item?.symbolType === "textBadge" ? item.symbolValue : "");
   const [repeatDaily, setRepeatDaily] = useState(item?.repeatDaily ?? false);
   const [category, setCategory] = useState<(typeof SYMBOL_CATEGORIES)[number]>("社交");
+  const [expandedCategory, setExpandedCategory] = useState<(typeof SYMBOL_CATEGORIES)[number] | null>("社交");
+  const [emojiPanelVisible, setEmojiPanelVisible] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const applySpeechTranscript = useCallback((transcript: string) => {
     const draft = parseSpeechTranscript(transcript, new Date());
-    setText(truncateReminderText(draft.parsedText || transcript));
+    setText(Array.from(draft.rawTranscript || draft.parsedText || transcript).slice(0, 48).join(""));
     if (draft.parsedDate) setOccurDate(formatDateInputValue(draft.parsedDate));
     if (draft.parsedTime) setOccurTime(formatTimeInputValue(draft.parsedTime));
     setError(draft.parseWarnings[0] ?? null);
   }, []);
   const handleTextChange = useCallback((value: string) => {
     const draft = parseSpeechTranscript(value, new Date());
-    setText(truncateReminderText(draft.parsedDate || draft.parsedTime ? draft.parsedText : value));
+    setText(Array.from(value).slice(0, 48).join(""));
     if (draft.parsedDate) setOccurDate(formatDateInputValue(draft.parsedDate));
     if (draft.parsedTime) setOccurTime(formatTimeInputValue(draft.parsedTime));
     if (draft.parsedDate || draft.parsedTime) setError(draft.parseWarnings[0] ?? null);
@@ -109,10 +111,7 @@ export function EditReminderSheet({
     return () => clearTimeout(timer);
   }, [autoStartVoice, startSpeech, visible]);
 
-  const visibleSymbols = useMemo(
-    () => REMINDER_SYMBOLS.filter((symbol) => symbol.category === category),
-    [category],
-  );
+  const visibleSymbols = useMemo(() => REMINDER_SYMBOLS.filter((symbol) => symbol.category === category), [category]);
 
   function closeSheet() {
     speech.cancel();
@@ -175,8 +174,8 @@ export function EditReminderSheet({
     <Modal visible={visible} transparent animationType="slide" onRequestClose={closeSheet}>
       <KeyboardAvoidingView
         className="flex-1 justify-end"
-        behavior={Platform.OS === "web" ? undefined : Platform.OS === "ios" ? "padding" : "height"}
-        keyboardVerticalOffset={Platform.OS === "ios" ? 10 : 24}
+        behavior={Platform.OS === "web" ? undefined : "padding"}
+        keyboardVerticalOffset={Platform.OS === "ios" ? 10 : 0}
       >
         <Pressable className="absolute inset-0 bg-black/30" onPress={closeSheet} />
         <View className="max-h-[92%] rounded-t-[32px] bg-[#FFFCF6] px-5 pb-8 pt-4">
@@ -238,7 +237,7 @@ export function EditReminderSheet({
               <View className="flex-1">
                 <View className="mb-2 flex-row items-center justify-between">
                   <Text className="text-[12px] font-semibold text-[#6F7C75]">发生日期</Text>
-                  <Text className="text-[10px] font-semibold text-[#A5AAA3]">MMDD</Text>
+                  <Text className="text-[10px] font-semibold text-[#A5AAA3]">格式：MMDD</Text>
                 </View>
                 <TextInput
                   value={occurDate}
@@ -252,7 +251,7 @@ export function EditReminderSheet({
               <View className="flex-1">
                 <View className="mb-2 flex-row items-center justify-between">
                   <Text className="text-[12px] font-semibold text-[#6F7C75]">发生时刻</Text>
-                  <Text className="text-[10px] font-semibold text-[#A5AAA3]">HHmm</Text>
+                  <Text className="text-[10px] font-semibold text-[#A5AAA3]">格式：HHmm</Text>
                 </View>
                 <TextInput
                   value={occurTime}
@@ -281,7 +280,7 @@ export function EditReminderSheet({
                 accessibilityState={{ checked: isImportant }}
                 className={`flex-1 rounded-2xl border px-2 py-3 ${isImportant ? "border-[#C79C4A] bg-[#F7EFD9]" : "border-[#E2DED2] bg-[#F6F2E9]"}`}
               >
-                <Text className="text-center text-[12px] font-semibold text-[#6D654E]">{isImportant ? "已标重要" : "标记重要"}</Text>
+                <Text className="text-center text-[12px] font-bold text-[#6D654E]">{isImportant ? "已标重要" : "标记重要"}</Text>
               </Pressable>
               <Pressable
                 onPress={() => setIsUrgent((value) => !value)}
@@ -289,65 +288,64 @@ export function EditReminderSheet({
                 accessibilityState={{ checked: isUrgent }}
                 className={`flex-1 rounded-2xl border px-2 py-3 ${isUrgent ? "border-[#C96857] bg-[#F8E4DF]" : "border-[#E2DED2] bg-[#F6F2E9]"}`}
               >
-                <Text className="text-center text-[12px] font-semibold text-[#81564D]">{isUrgent ? "已标紧急" : "标记紧急"}</Text>
+                <Text className="text-center text-[12px] font-bold text-[#81564D]">{isUrgent ? "已标紧急" : "标记紧急"}</Text>
               </Pressable>
             </View>
 
             <Text className="mb-2 mt-5 text-[12px] font-semibold text-[#6F7C75]">代表符号</Text>
-            <View className="mb-3 flex-row flex-wrap gap-2">
+            <View className="mb-3 gap-2">
               {SYMBOL_CATEGORIES.map((itemCategory) => (
                 <Pressable
                   key={itemCategory}
-                  onPress={() => setCategory(itemCategory)}
+                  onPress={() => {
+                    setCategory(itemCategory);
+                    setExpandedCategory((current) => (current === itemCategory ? null : itemCategory));
+                  }}
                   style={({ pressed }) => ({
                     opacity: pressed ? 0.68 : 1,
-                    borderRadius: 13,
-                    paddingHorizontal: 10,
-                    paddingVertical: 7,
-                    backgroundColor: category === itemCategory ? "#17302D" : "#F0EEE6",
+                    borderRadius: 15,
+                    paddingHorizontal: 12,
+                    paddingVertical: 9,
+                    backgroundColor: expandedCategory === itemCategory ? "#E5F0E5" : "#F0EEE6",
                   })}
                 >
-                  <Text className="text-[11px] font-bold" style={{ color: category === itemCategory ? "#FFF9EA" : "#758078" }}>
-                    {itemCategory}
-                  </Text>
+                  <View className="flex-row items-center">
+                    <Text className="flex-1 text-[11px] font-bold" style={{ color: expandedCategory === itemCategory ? "#17302D" : "#758078" }}>{itemCategory}</Text>
+                    <View className="mr-2 flex-row items-center gap-1">
+                      {REMINDER_SYMBOLS.filter((symbol) => symbol.category === itemCategory).slice(0, 4).map((symbol) => <Text key={symbol.id} className="text-[17px]">{symbol.label}</Text>)}
+                    </View>
+                    <Ionicons name={expandedCategory === itemCategory ? "chevron-up" : "chevron-down"} size={15} color={expandedCategory === itemCategory ? "#17302D" : "#758078"} />
+                  </View>
                 </Pressable>
               ))}
             </View>
-            <View className="flex-row flex-wrap gap-2">
-              {visibleSymbols.map((symbol) => {
-                const selected = symbolType === "emoji" && (symbolValue === symbol.id || symbolValue === symbol.label);
-                return (
-                  <Pressable
-                    key={symbol.id}
-                    onPress={() => {
-                      setSymbolType("emoji");
-                      setSymbolValue(symbol.id);
-                      setCustomSymbolInput("");
-                    }}
-                    accessibilityLabel={`选择${symbol.hint}符号`}
-                    style={({ pressed }) => ({
-                      opacity: pressed ? 0.7 : 1,
-                      width: 58,
-                      minHeight: 54,
-                      alignItems: "center",
-                      justifyContent: "center",
-                      borderRadius: 16,
-                      borderWidth: 1,
-                      borderColor: selected ? "#17302D" : "#E2DED2",
-                      backgroundColor: selected ? "#DDE9E0" : "#F6F2E9",
-                    })}
-                  >
-                    <Text className="text-2xl">{symbol.label}</Text>
-                    <Text className="mt-0.5 text-[9px] text-[#758078]">{symbol.hint}</Text>
-                  </Pressable>
-                );
-              })}
-            </View>
+            {expandedCategory === category ? (
+              <View className="flex-row flex-wrap gap-2">
+                {visibleSymbols.map((symbol) => {
+                  const selected = symbolType === "emoji" && (symbolValue === symbol.id || symbolValue === symbol.label);
+                  return (
+                    <Pressable
+                      key={symbol.id}
+                      onPress={() => {
+                        setSymbolType("emoji");
+                        setSymbolValue(symbol.id);
+                        setCustomSymbolInput("");
+                      }}
+                      accessibilityLabel={`选择${symbol.hint}符号`}
+                      style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1, width: 58, minHeight: 54, alignItems: "center", justifyContent: "center", borderRadius: 16, borderWidth: 1, borderColor: selected ? "#17302D" : "#E2DED2", backgroundColor: selected ? "#DDE9E0" : "#F6F2E9" })}
+                    >
+                      <Text className="text-2xl">{symbol.label}</Text>
+                      <Text className="mt-0.5 text-[9px] text-[#758078]">{symbol.hint}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ) : null}
             <View className="mt-3 flex-row items-center gap-2">
               <Pressable
                 onPress={() => {
                   setCustomSymbolType("emoji");
-                  setCustomSymbolInput("🙂");
+                  setEmojiPanelVisible((value) => !value);
                 }}
                 className={`h-12 w-12 items-center justify-center rounded-2xl border ${customSymbolType === "emoji" && customSymbolInput ? "border-[#17302D] bg-[#DDE9E0]" : "border-[#E2DED2] bg-[#F6F2E9]"}`}
               >
@@ -368,9 +366,18 @@ export function EditReminderSheet({
                 }}
                 className={`h-12 w-12 items-center justify-center rounded-2xl border ${customSymbolType === "textBadge" && customSymbolInput ? "border-[#17302D] bg-[#DDE9E0]" : "border-[#E2DED2] bg-[#F6F2E9]"}`}
               >
-                <Text className="text-[17px] font-black text-[#17302D]">关</Text>
+                <Text className="text-[17px] font-black text-[#17302D]">字</Text>
               </Pressable>
             </View>
+            {emojiPanelVisible ? (
+              <View className="mt-2 flex-row flex-wrap gap-2 rounded-2xl bg-[#F0EEE6] p-3">
+                {["🙂", "🌟", "❤️", "🎈", "🎉", "✅", "🔥", "💡", "📍", "🔔", "☀️", "🌙"].map((emoji) => (
+                  <Pressable key={emoji} onPress={() => { setCustomSymbolType("emoji"); setCustomSymbolInput(emoji); setEmojiPanelVisible(false); }} className="h-10 w-10 items-center justify-center rounded-xl bg-[#FFFCF6]">
+                    <Text className="text-2xl">{emoji}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            ) : null}
 
             {error ? <Text className="mt-3 text-[12px] leading-5 text-[#C96857]">{error}</Text> : null}
             <Pressable

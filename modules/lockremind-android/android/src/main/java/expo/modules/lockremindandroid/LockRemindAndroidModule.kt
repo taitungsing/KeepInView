@@ -64,47 +64,71 @@ class LockRemindAndroidModule : Module() {
       drawAbstractLines(canvas, backgroundId, width, height)
     }
 
+    val darkText = if (backgroundId == "night-orbit") "#FFF9EA" else "#17302D"
+    val mutedText = if (backgroundId == "night-orbit") "#D6E1D9" else "#6C7770"
     val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-      color = Color.parseColor(if (backgroundId == "night-orbit") "#FFF9EA" else "#17302D")
+      color = Color.parseColor(darkText)
       typeface = android.graphics.Typeface.create("sans", android.graphics.Typeface.BOLD)
     }
     val muted = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-      color = Color.parseColor(if (backgroundId == "night-orbit") "#D6E1D9" else "#6C7770")
-      textSize = 30f
+      color = Color.parseColor(mutedText)
+      typeface = android.graphics.Typeface.create("sans", android.graphics.Typeface.NORMAL)
     }
 
-    canvas.drawText("锁屏提醒", 72f, 120f, ink.apply { textSize = 42f })
-    canvas.drawText("保持清楚，也保持一点隐私", 72f, 166f, muted)
+    // Pixel 锁屏上方通常由大时钟、天气和通知占用；标题和事项整体下移到中部安全区。
+    ink.textSize = 30f
+    canvas.drawText("锁屏提醒", 58f, 382f, ink)
+    muted.textSize = 21f
+    canvas.drawText("保持清楚，也保持一点隐私", 58f, 418f, muted)
 
     val items = payload["items"] as? List<*> ?: emptyList<Any?>()
-    var top = 250f
-    items.take(8).forEachIndexed { index, rawItem ->
+    val showText = displayMode == "TEXT" || displayMode == "TEXT_SYMBOL"
+    val showSymbol = displayMode == "SYMBOL" || displayMode == "TEXT_SYMBOL"
+    val rowHeight = 104f
+    val firstTop = 472f
+
+    items.take(10).forEachIndexed { index, rawItem ->
       val item = rawItem as? Map<*, *> ?: return@forEachIndexed
+      val top = firstTop + index * rowHeight
       val statusColor = item["statusColor"] as? String ?: "#6FA77A"
-      val text = item["text"] as? String ?: ""
+      val text = (item["text"] as? String ?: "").take(10)
       val symbol = item["symbol"] as? String ?: "•"
       val time = item["time"] as? String ?: "未设时间"
-      val showText = displayMode == "TEXT" || displayMode == "TEXT_SYMBOL"
-      val showSymbol = displayMode == "SYMBOL" || displayMode == "TEXT_SYMBOL"
 
       val card = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.argb(205, 255, 252, 246)
+        color = Color.argb(218, 255, 252, 246)
       }
-      canvas.drawRoundRect(RectF(54f, top - 52f, width - 54f, top + 118f), 30f, 30f, card)
-      val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor(statusColor) }
-      canvas.drawCircle(92f, top - 12f, 13f, dot)
+      canvas.drawRoundRect(RectF(42f, top, width - 42f, top + 82f), 22f, 22f, card)
 
-      val title = when {
-        showSymbol && showText -> "$symbol  $text"
-        showSymbol -> symbol
-        showText -> text
-        else -> "提醒 ${index + 1}"
-      }.take(34)
-      canvas.drawText(title, 126f, top + 2f, ink.apply { textSize = 36f })
-      canvas.drawText(time, 126f, top + 54f, muted)
-      top += 190f
+      val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor(statusColor) }
+      canvas.drawCircle(70f, top + 41f, 10f, dot)
+
+      var contentX = 98f
+      if (showSymbol) {
+        ink.textSize = if (symbol.length > 2) 25f else 30f
+        canvas.drawText(symbol.take(3), contentX, top + 51f, ink)
+        contentX += 60f
+      }
+      if (showText) {
+        ink.textSize = 27f
+        val availableRight = width - 300f
+        val title = text.take(10)
+        var visibleTitle = title
+        while (visibleTitle.length > 1 && contentX + ink.measureText(visibleTitle) > availableRight) {
+          visibleTitle = visibleTitle.dropLast(1)
+        }
+        canvas.drawText(visibleTitle, contentX, top + 51f, ink)
+      }
+
+      muted.textSize = 20f
+      muted.textAlign = Paint.Align.RIGHT
+      canvas.drawText(time.take(18), width - 66f, top + 49f, muted)
+      muted.textAlign = Paint.Align.LEFT
     }
-    if (items.isEmpty()) canvas.drawText("暂时没有要显示的提醒", 72f, 280f, muted)
+    if (items.isEmpty()) {
+      muted.textSize = 24f
+      canvas.drawText("暂时没有要显示的提醒", 58f, firstTop + 50f, muted)
+    }
     return bitmap
   }
 

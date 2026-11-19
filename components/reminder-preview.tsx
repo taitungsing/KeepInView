@@ -1,4 +1,4 @@
-import { ImageBackground, Text, View } from "react-native";
+import { ImageBackground, Pressable, Text, View } from "react-native";
 import { getBackgroundForSettings } from "@/lib/reminder/backgrounds";
 import { CUSTOM_SAFE_AREA_HEIGHT, getBackgroundPresentation } from "@/lib/reminder/background-presentation";
 import { formatOccurrence, getColorStage, getDisplayProjection, stageColors } from "@/lib/reminder/rules";
@@ -9,13 +9,15 @@ interface ReminderPreviewProps {
   items: TodoItem[];
   settings: DisplaySettings;
   expanded?: boolean;
+  onPublish?: () => void;
+  publishBusy?: boolean;
 }
 
 function symbolFor(item: TodoItem): string {
-  return item.symbolType === "textBadge" ? item.symbolValue : getReminderSymbol(item.symbolValue).label;
+  return item.symbolType === "textBadge" ? item.symbolValue : getReminderSymbol(item.symbolValue, item.symbolType).label;
 }
 
-export function ReminderPreview({ items, settings, expanded = false }: ReminderPreviewProps) {
+export function ReminderPreview({ items, settings, expanded = false, onPublish, publishBusy = false }: ReminderPreviewProps) {
   const background = getBackgroundForSettings(settings);
   const presentation = getBackgroundPresentation(background.id);
   const projection = getDisplayProjection(settings.displayMode);
@@ -41,13 +43,31 @@ export function ReminderPreview({ items, settings, expanded = false }: ReminderP
         style={{ minHeight: expanded ? 280 : 222, justifyContent: "flex-end" }}
       >
         <View className="p-5" style={{ backgroundColor: `rgba(255,255,255,${presentation.contentOverlayOpacity})` }}>
-          <View className="mb-6 flex-row items-center justify-between">
-            <Text className="text-[11px] font-semibold uppercase tracking-[2px]" style={{ color: background.inkColor }}>
+          <View className="mb-5 flex-row items-start justify-between">
+            <Text className="pt-1 text-[11px] font-semibold uppercase tracking-[2px]" style={{ color: background.inkColor }}>
               LOCK SCREEN / PREVIEW
             </Text>
-            <Text className="text-[11px] font-semibold" style={{ color: background.inkColor }}>
-              {items.length ? `${items.length} 件` : "暂无"}
-            </Text>
+            <View className="items-end">
+              {onPublish && !expanded ? (
+                <Pressable
+                  onPress={onPublish}
+                  disabled={publishBusy}
+                  accessibilityLabel="发布到壁纸"
+                  style={({ pressed }) => ({
+                    opacity: publishBusy ? 0.55 : pressed ? 0.75 : 1,
+                    borderRadius: 999,
+                    backgroundColor: "#17302D",
+                    paddingHorizontal: 10,
+                    paddingVertical: 6,
+                  })}
+                >
+                  <Text className="text-[10px] font-bold text-[#FFF9EA]">{publishBusy ? "发布中…" : "发布到壁纸"}</Text>
+                </Pressable>
+              ) : null}
+              <Text className="mt-1 text-[10px] font-semibold" style={{ color: background.inkColor }}>
+                {items.length ? `${items.length} 件` : "暂无"}
+              </Text>
+            </View>
           </View>
           {visibleItems.length ? (
             <View className="gap-3">
@@ -71,10 +91,7 @@ export function ReminderPreview({ items, settings, expanded = false }: ReminderP
                           </Text>
                         ) : null}
                         {projection.showSymbol ? (
-                          <Text
-                            className={item.symbolType === "textBadge" ? "ml-2 text-[22px] font-black" : "ml-2 text-[28px]"}
-                            style={{ color: stageColor }}
-                          >
+                          <Text className={item.symbolType === "textBadge" ? "ml-2 text-[22px] font-black" : "ml-2 text-[28px]"} style={{ color: stageColor }}>
                             {symbol}
                           </Text>
                         ) : null}
