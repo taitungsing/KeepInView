@@ -1,7 +1,7 @@
 # CHANGE-012：v0.10 Android 真机反馈修复
 
 - **基线**：`SPEC-lockscreen-reminder-wallpaper v0.10`
-- **状态**：代码实现完成；等待 Cloud checkpoint 与 Android development build 真机回归
+- **状态**：代码实现完成；Cloud checkpoint `2fc62ea` 已保存；等待 Android development build 真机回归
 - **平台**：Android APK；iOS 延后
 - **关联规格**：`US-012-01` 至 `US-012-07`、`AC-012-01` 至 `AC-012-08`
 
