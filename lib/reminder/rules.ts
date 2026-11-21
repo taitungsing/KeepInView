@@ -17,6 +17,27 @@ export function getLocalTimeString(date: Date): string {
   return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
+export function getDefaultDateForTime(timeValue: string, now = new Date()): string {
+  const normalized = parseTimeInput(timeValue);
+  const date = new Date(now);
+  if (normalized) {
+    const [hour, minute] = normalized.split(":").map(Number);
+    if (hour * 60 + minute <= now.getHours() * 60 + now.getMinutes()) date.setDate(date.getDate() + 1);
+  }
+  return getLocalDateString(date);
+}
+
+export function getDateInputPlaceholder(now = new Date()): string {
+  return formatDateInputValue(getLocalDateString(now), now);
+}
+
+export function getTimeInputPlaceholder(now = new Date()): string {
+  const rounded = new Date(now);
+  rounded.setMinutes(0, 0, 0);
+  rounded.setHours(rounded.getHours() + (now.getMinutes() > 0 ? 3 : 2));
+  return getLocalTimeString(rounded).replace(":", "");
+}
+
 export function parseDateInput(value: string, now = new Date()): string | null {
   const trimmed = value.trim();
   const canonicalMatch = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})$/);
@@ -67,6 +88,18 @@ export function formatTimeInputValue(value: string | null): string {
   if (!value) return "";
   const normalized = parseTimeInput(value);
   return normalized ? normalized.replace(":", "") : value;
+}
+
+export function formatReminderMeta(
+  item: Pick<TodoItem, "occurDate" | "occurTime" | "repeatDaily" | "isImportant" | "isUrgent">,
+  stage: ColorStage,
+): string {
+  const parts = [formatOccurrence(item)];
+  if (item.repeatDaily && !parts[0].startsWith("每日")) parts.push("每日");
+  if (item.isUrgent) parts.push("紧急");
+  if (item.isImportant) parts.push("重要");
+  if (stage === "GRAY") parts.push("到点");
+  return parts.join(" · ");
 }
 
 export function combineLocalDateTime(dateValue: string | null, timeValue: string | null): Date | null {
@@ -148,7 +181,7 @@ export function isValidBadge(value: string): boolean {
   return /^[\u3400-\u9fff]{1,2}$/.test(value.trim());
 }
 
-export function truncateReminderText(value: string, limit = 10): string {
+export function truncateReminderText(value: string, limit = 12): string {
   return Array.from(value.trim()).slice(0, limit).join("");
 }
 

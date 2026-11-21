@@ -1,9 +1,9 @@
-import { formatOccurrenceFromNow, getColorStage, stageColors } from "./rules";
+import { formatOccurrenceFromNow, formatReminderMeta, getColorStage, stageColors, truncateReminderText } from "./rules";
 import { getReminderSymbol } from "./symbols";
 import type { DisplaySettings, TodoItem } from "./types";
 
 interface NativeLockRemindAndroid {
-  applyLockScreenWallpaper(payload: Record<string, unknown>): Promise<{ status: string; path?: string }>;
+  applyLockScreenWallpaper(payload: Record<string, unknown>): Promise<{ status: string; path?: string; message?: string; errorCode?: string }>;
   updateLockScreenWidget(payload: { widgetText: string }): Promise<{ status: string }>;
   isAvailable(): boolean;
 }
@@ -37,6 +37,10 @@ function getPlatformOS(): string {
   }
 }
 
+function errorMessage(error: unknown): string {
+  return error instanceof Error && error.message ? error.message : "Android 原生壁纸设置失败，请检查系统权限后重试。";
+}
+
 export function createAndroidWallpaperPayload(items: TodoItem[], settings: DisplaySettings, now = new Date()) {
   return {
     backgroundId: settings.backgroundId,
@@ -45,13 +49,17 @@ export function createAndroidWallpaperPayload(items: TodoItem[], settings: Displ
     lockScreenPosition: settings.lockScreenPosition,
     items: items
       .filter((item) => item.status === "ACTIVE" && item.showOnLockScreen !== false)
-      .map((item) => ({
-        id: item.id,
-        text: item.text,
-        symbol: item.symbolType === "textBadge" ? item.symbolValue : getReminderSymbol(item.symbolValue, item.symbolType).label,
-        time: formatOccurrenceFromNow(item, now),
-        statusColor: stageColors[getColorStage(item, now)].solid,
-      })),
+      .map((item) => {
+        const stage = getColorStage(item, now);
+        return {
+          id: item.id,
+          text: truncateReminderText(item.text),
+          symbol: item.symbolType === "textBadge" ? item.symbolValue : getReminderSymbol(item.symbolValue, item.symbolType).label,
+          time: formatOccurrenceFromNow(item, now),
+          meta: formatReminderMeta(item, stage),
+          statusColor: stageColors[stage].solid,
+        };
+      }),
   };
 }
 
@@ -72,14 +80,16 @@ export async function applyAndroidLockScreen(items: TodoItem[], settings: Displa
   if (!nativeModule.isAvailable()) return { status: "UNAVAILABLE", message: "Android 原生模块尚未准备好，请重新打开 development build。" };
   try {
     const result = await nativeModule.applyLockScreenWallpaper(createAndroidWallpaperPayload(items, settings));
-    if (result.status !== "APPLIED") return { status: "FAILED", message: "Android 锁屏壁纸没有应用成功，请检查系统权限。" };
+    if (result.status !== "APPLIED") {
+      return { status: "FAILED", message: result.message ?? "Android 锁屏壁纸没有应用成功，请检查系统权限。" };
+    }
     try {
       await nativeModule.updateLockScreenWidget({ widgetText: buildAndroidWidgetText(items, settings) });
       return { status: "APPLIED", message: "已生成并设置 Android 锁屏壁纸，同时更新了小组件内容。" };
     } catch {
       return { status: "APPLIED", message: "Android 锁屏壁纸已应用；小组件暂未更新，可稍后重试。" };
     }
-  } catch {
-    return { status: "FAILED", message: "Android 原生壁纸设置失败，提醒通知仍然可以继续使用。" };
+  } catch (error) {
+    return { status: "FAILED", message: errorMessage(error) };
   }
 }

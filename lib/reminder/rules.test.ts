@@ -3,11 +3,15 @@ import {
   formatDateInputValue,
   formatTimeInputValue,
   getColorStage,
+  getDateInputPlaceholder,
+  getDefaultDateForTime,
   getDisplayProjection,
   getLocalDateString,
   getLocalTimeString,
+  getTimeInputPlaceholder,
   parseDateInput,
   parseTimeInput,
+  truncateReminderText,
 } from "./rules";
 
 const now = new Date(2026, 10, 20, 0, 0, 0);
@@ -75,5 +79,22 @@ describe("compact date and time input", () => {
   it("rejects invalid compact values", () => {
     expect(parseDateInput("0230", new Date(2026, 1, 1))).toBeNull();
     expect(parseTimeInput("2460")).toBeNull();
+  });
+
+  it("defaults time-only reminders to today or tomorrow when the time passed", () => {
+    const current = new Date(2026, 10, 21, 11, 50);
+    expect(getDefaultDateForTime("14:00", current)).toBe("2026-11-21");
+    expect(getDefaultDateForTime("09:00", current)).toBe("2026-11-22");
+  });
+
+  it("uses current date and two-hours-later rounded time as input examples", () => {
+    const current = new Date(2026, 10, 21, 11, 50);
+    expect(getDateInputPlaceholder(current)).toBe("1121");
+    expect(getTimeInputPlaceholder(current)).toBe("1400");
+  });
+
+  it("limits reminder text by Unicode characters", () => {
+    expect(truncateReminderText("一二三四五六七八九十百千万")).toBe("一二三四五六七八九十百千");
+    expect(truncateReminderText("🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂")).toBe("🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂");
   });
 });

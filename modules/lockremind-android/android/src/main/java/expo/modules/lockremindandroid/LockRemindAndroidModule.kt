@@ -1,17 +1,23 @@
 package expo.modules.lockremindandroid
 
 import android.app.WallpaperManager
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.RectF
+import android.net.Uri
+import android.os.Build
+import android.view.WindowManager
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import kotlin.math.max
 
 class LockRemindAndroidModule : Module() {
   override fun definition() = ModuleDefinition {
@@ -20,22 +26,45 @@ class LockRemindAndroidModule : Module() {
     AsyncFunction("applyLockScreenWallpaper") { payload: Map<String, Any?> ->
       val context = appContext.reactContext
         ?: throw IllegalStateException("Android context is unavailable")
-      val bitmap = renderWallpaper(payload)
+      val bitmap = renderWallpaper(payload, context)
       val outputFile = File(context.cacheDir, "lockremind-lockscreen.png")
-      FileOutputStream(outputFile).use { stream ->
-        bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)
-      }
-      bitmap.recycle()
+      try {
+        FileOutputStream(outputFile).use { stream ->
+          if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)) {
+            throw IllegalStateException("锁屏壁纸图片编码失败")
+          }
+        }
 
-      FileInputStream(outputFile).use { stream ->
-        WallpaperManager.getInstance(context).setStream(
-          stream,
-          null,
-          true,
-          WallpaperManager.FLAG_LOCK,
+        val wallpaperManager = WallpaperManager.getInstance(context)
+        var applied = false
+        var primaryError: Throwable? = null
+        try {
+          wallpaperManager.setBitmap(bitmap, null, true, WallpaperManager.FLAG_LOCK)
+          applied = true
+        } catch (error: Throwable) {
+          primaryError = error
+        }
+
+        if (!applied) {
+          try {
+            FileInputStream(outputFile).use { stream ->
+              wallpaperManager.setStream(stream, null, true, WallpaperManager.FLAG_LOCK)
+            }
+            applied = true
+          } catch (fallbackError: Throwable) {
+            val detail = fallbackError.message ?: primaryError?.message ?: "系统拒绝了锁屏壁纸设置"
+            throw IllegalStateException("设置锁屏壁纸失败：$detail", fallbackError)
+          }
+        }
+
+        mapOf(
+          "status" to if (applied) "APPLIED" else "FAILED",
+          "path" to outputFile.absolutePath,
+          "message" to "锁屏壁纸已写入系统",
         )
+      } finally {
+        if (!bitmap.isRecycled) bitmap.recycle()
       }
-      mapOf("status" to "APPLIED", "path" to outputFile.absolutePath)
     }
 
     AsyncFunction("updateLockScreenWidget") { payload: Map<String, Any?> ->
@@ -51,20 +80,20 @@ class LockRemindAndroidModule : Module() {
     }
   }
 
-  private fun renderWallpaper(payload: Map<String, Any?>): Bitmap {
-    val width = 1080
-    val height = 1920
+  private fun renderWallpaper(payload: Map<String, Any?>, context: Context): Bitmap {
+    val (width, height) = targetDimensions(context)
     val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     val backgroundId = payload["backgroundId"] as? String ?: "mist-lines"
     val displayMode = payload["displayMode"] as? String ?: "TEXT_SYMBOL"
     val lockScreenPosition = payload["lockScreenPosition"] as? String ?: "CENTER"
     val backgroundUri = payload["backgroundUri"] as? String
-    if (!drawCustomBackground(canvas, backgroundUri, width, height)) {
+    if (!drawCustomBackground(canvas, context, backgroundUri, width, height)) {
       canvas.drawColor(backgroundColor(backgroundId))
       drawAbstractLines(canvas, backgroundId, width, height)
     }
 
+    val scale = width.toFloat() / 1080f
     val darkText = if (backgroundId == "night-orbit") "#FFF9EA" else "#17302D"
     val mutedText = if (backgroundId == "night-orbit") "#D6E1D9" else "#6C7770"
     val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -79,61 +108,103 @@ class LockRemindAndroidModule : Module() {
     val items = payload["items"] as? List<*> ?: emptyList<Any?>()
     val showText = displayMode == "TEXT" || displayMode == "TEXT_SYMBOL"
     val showSymbol = displayMode == "SYMBOL" || displayMode == "TEXT_SYMBOL"
-    val cardHeight = 104f
-    val rowHeight = 116f
+    val cardHeight = 124f * scale
+    val rowHeight = 138f * scale
     val firstTop = when (lockScreenPosition) {
-      "TOP" -> 430f
-      "BOTTOM" -> 900f
-      else -> 620f
+      "TOP" -> height * 0.23f
+      "BOTTOM" -> height * 0.54f
+      else -> height * 0.36f
     }
 
-    // 标题跟随事项组移动，避免固定在 Pixel 大时钟区域。
-    ink.textSize = 26f
-    canvas.drawText("锁屏提醒", 38f, firstTop - 24f, ink)
-    muted.textSize = 18f
-    canvas.drawText("保持清楚，也保持一点隐私", 38f, firstTop + 2f, muted)
+    ink.textSize = 26f * scale
+    canvas.drawText("锁屏提醒", 34f * scale, firstTop - 28f * scale, ink)
+    muted.textSize = 18f * scale
+    canvas.drawText("保持清楚，也保持一点隐私", 34f * scale, firstTop - 2f * scale, muted)
 
     items.take(10).forEachIndexed { index, rawItem ->
       val item = rawItem as? Map<*, *> ?: return@forEachIndexed
-      val top = firstTop + 28f + index * rowHeight
-      val statusColor = item["statusColor"] as? String ?: "#6FA77A"
-      val text = (item["text"] as? String ?: "").take(10)
-      val symbol = item["symbol"] as? String ?: "•"
-      val time = item["time"] as? String ?: "未设时间"
+      val top = firstTop + 24f * scale + index * rowHeight
+      val statusColor = parseColorOrDefault(item["statusColor"] as? String, "#6FA77A")
+      val text = (item["text"] as? String ?: "").take(12)
+      val symbol = item["symbol"] as? String ?: "⏰"
+      val meta = item["meta"] as? String ?: (item["time"] as? String ?: "未设时间")
 
       val card = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.argb(222, 255, 252, 246)
       }
-      canvas.drawRoundRect(RectF(24f, top, width - 24f, top + cardHeight), 24f, 24f, card)
+      val left = 24f * scale
+      val right = width - left
+      canvas.drawRoundRect(RectF(left, top, right, top + cardHeight), 24f * scale, 24f * scale, card)
 
-      val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor(statusColor) }
-      canvas.drawCircle(58f, top + 38f, 11f, dot)
-
-      var contentX = 84f
+      var contentX = 44f * scale
       if (showSymbol) {
-        ink.textSize = if (symbol.length > 2) 28f else 34f
-        canvas.drawText(symbol.take(3), contentX, top + 49f, ink)
-        contentX += 62f
-      }
-      if (showText) {
-        ink.textSize = 34f
-        val maxTextWidth = width - contentX - 50f
-        var visibleTitle = text
-        while (visibleTitle.length > 1 && ink.measureText(visibleTitle) > maxTextWidth) {
-          visibleTitle = visibleTitle.dropLast(1)
+        val symbolBox = RectF(contentX, top + 14f * scale, contentX + 76f * scale, top + 90f * scale)
+        val symbolFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+          color = Color.argb(34, Color.red(statusColor), Color.green(statusColor), Color.blue(statusColor))
+          style = Paint.Style.FILL
         }
-        canvas.drawText(visibleTitle, contentX, top + 49f, ink)
+        val symbolBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+          color = statusColor
+          style = Paint.Style.STROKE
+          strokeWidth = 5f * scale
+        }
+        canvas.drawRoundRect(symbolBox, 19f * scale, 19f * scale, symbolFill)
+        canvas.drawRoundRect(symbolBox, 19f * scale, 19f * scale, symbolBorder)
+        ink.color = statusColor
+        ink.textSize = if (symbol.length > 2) 27f * scale else 36f * scale
+        val symbolText = symbol.take(3)
+        val symbolWidth = ink.measureText(symbolText)
+        canvas.drawText(symbolText, symbolBox.centerX() - symbolWidth / 2f, top + 63f * scale, ink)
+        ink.color = Color.parseColor(darkText)
+        contentX += 94f * scale
       }
 
-      muted.textSize = 22f
-      val timeX = if (showSymbol) 146f else 84f
-      canvas.drawText(time.take(20), timeX, top + 83f, muted)
+      val maxTextWidth = right - contentX - 34f * scale
+      if (showText) {
+        ink.textSize = 34f * scale
+        val visibleTitle = fitText(ink, text, maxTextWidth)
+        canvas.drawText(visibleTitle, contentX, top + 52f * scale, ink)
+      }
+
+      muted.textSize = 20f * scale
+      val metaText = fitText(muted, meta, right - contentX - 28f * scale)
+      canvas.drawText(metaText, contentX, top + 89f * scale, muted)
     }
+
     if (items.isEmpty()) {
-      muted.textSize = 24f
-      canvas.drawText("暂时没有要显示的提醒", 38f, firstTop + 80f, muted)
+      muted.textSize = 24f * scale
+      canvas.drawText("暂时没有要显示的提醒", 34f * scale, firstTop + 72f * scale, muted)
     }
     return bitmap
+  }
+
+  private fun targetDimensions(context: Context): Pair<Int, Int> {
+    val metrics = context.resources.displayMetrics
+    var width = metrics.widthPixels
+    var height = metrics.heightPixels
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+      val manager = context.getSystemService(WindowManager::class.java)
+      val bounds = manager?.currentWindowMetrics?.bounds
+      if (bounds != null) {
+        width = max(width, bounds.width())
+        height = max(height, bounds.height())
+      }
+    }
+    return Pair(width.coerceIn(720, 4096), height.coerceIn(1280, 4096))
+  }
+
+  private fun fitText(paint: Paint, value: String, maxWidth: Float): String {
+    var result = value
+    while (result.length > 1 && paint.measureText(result) > maxWidth) result = result.dropLast(1)
+    return result
+  }
+
+  private fun parseColorOrDefault(value: String?, fallback: String): Int {
+    return try {
+      Color.parseColor(value ?: fallback)
+    } catch (_: IllegalArgumentException) {
+      Color.parseColor(fallback)
+    }
   }
 
   private fun backgroundColor(id: String): Int = when (id) {
@@ -143,17 +214,53 @@ class LockRemindAndroidModule : Module() {
     else -> Color.rgb(232, 228, 217)
   }
 
-  private fun drawCustomBackground(canvas: Canvas, uri: String?, width: Int, height: Int): Boolean {
+  private fun drawCustomBackground(canvas: Canvas, context: Context, uri: String?, width: Int, height: Int): Boolean {
     if (uri.isNullOrBlank()) return false
-    val bitmap = BitmapFactory.decodeFile(uri.removePrefix("file://")) ?: return false
-    canvas.drawBitmap(
-      bitmap,
-      null,
-      RectF(0f, 0f, width.toFloat(), height.toFloat()),
-      Paint(Paint.ANTI_ALIAS_FLAG),
-    )
-    bitmap.recycle()
-    return true
+    val bitmap = decodeSampledBitmap(context, uri, width, height) ?: return false
+    return try {
+      val sourceRatio = bitmap.width.toFloat() / bitmap.height.toFloat()
+      val targetRatio = width.toFloat() / height.toFloat()
+      val sourceRect = if (sourceRatio > targetRatio) {
+        val cropWidth = (bitmap.height * targetRatio).toInt().coerceAtLeast(1)
+        val left = ((bitmap.width - cropWidth) / 2).coerceAtLeast(0)
+        Rect(left, 0, (left + cropWidth).coerceAtMost(bitmap.width), bitmap.height)
+      } else {
+        val cropHeight = (bitmap.width / targetRatio).toInt().coerceAtLeast(1)
+        val top = ((bitmap.height - cropHeight) / 2).coerceAtLeast(0)
+        Rect(0, top, bitmap.width, (top + cropHeight).coerceAtMost(bitmap.height))
+      }
+      canvas.drawBitmap(bitmap, sourceRect, RectF(0f, 0f, width.toFloat(), height.toFloat()), Paint(Paint.ANTI_ALIAS_FLAG))
+      true
+    } finally {
+      if (!bitmap.isRecycled) bitmap.recycle()
+    }
+  }
+
+  private fun decodeSampledBitmap(context: Context, uriValue: String, targetWidth: Int, targetHeight: Int): Bitmap? {
+    return try {
+      val uri = Uri.parse(uriValue)
+      val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+      openInputStream(context, uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+      if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+      val sample = calculateSampleSize(bounds.outWidth, bounds.outHeight, targetWidth, targetHeight)
+      val options = BitmapFactory.Options().apply { inSampleSize = sample; inPreferredConfig = Bitmap.Config.ARGB_8888 }
+      openInputStream(context, uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+    } catch (_: Throwable) {
+      null
+    }
+  }
+
+  private fun openInputStream(context: Context, uri: Uri) = if (uri.scheme == "content") {
+    context.contentResolver.openInputStream(uri)
+  } else {
+    val path = uri.path ?: uri.toString().removePrefix("file://")
+    FileInputStream(File(path))
+  }
+
+  private fun calculateSampleSize(sourceWidth: Int, sourceHeight: Int, targetWidth: Int, targetHeight: Int): Int {
+    var sample = 1
+    while (sourceWidth / (sample * 2) >= targetWidth && sourceHeight / (sample * 2) >= targetHeight) sample *= 2
+    return sample
   }
 
   private fun drawAbstractLines(canvas: Canvas, id: String, width: Int, height: Int) {

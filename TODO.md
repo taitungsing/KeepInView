@@ -37,3 +37,15 @@
 - [x] Android 壁纸每条提醒改为两行高可读卡片：第一行显示状态点、隐私模式允许的符号/前 10 字事项，第二行显示 `X月X日 HH:mm`；减少右侧空白；位置档位影响事项组；最多保留 10 条（原生源码完成，真机未测）。
 - [x] `pnpm check`、`pnpm test`（55 passed，1 skipped）、`pnpm lint`、Expo Web 导出和 `git diff --check` 通过；Android 原生构建待 Dashboard/development build。
 - [ ] Cloud checkpoint 推送到 `origin/main`；真实 Pixel APK 安装、语音实时显示、系统设置跳转、壁纸字体与位置效果单独标记 `PASS/FAIL/NOT_TESTED`。
+
+## CHANGE-013：v0.11 统一显示、语音重解析与 Android 壁纸兼容
+
+**状态：代码实现完成；规格 `SPEC-lockscreen-reminder-wallpaper v0.11` 已确认；真实 Pixel Fold / Android 17 尚未回归**
+
+- [x] 编辑提醒卡片、锁屏预览和最终 Android 壁纸统一使用状态色加粗外框代表符号；提醒文字最多 12 个 Unicode 字符；下行统一显示日期、时刻、每日、紧急、重要、到点信息；去掉提醒行状态小圆点和编辑卡片重要/紧急彩色胶囊。
+- [x] 首页状态摘要合并为一行，保留较大的实心小圆点；数量字号大于 `>24hr`、`≤24hr`、`≤2hr`、`到点` 含义字号；去掉锁屏预览“安全区预览”文字；发布按钮字号加大并适当上移。
+- [x] 锁屏内容位置和锁屏显示方式移动到编辑提醒之前，位置只显示上方/中间/下方三个极简按钮；背景图片选择之后显示通用 Android 系统锁屏通知设置卡片；按钮打开 App 通知列表，文案为“打开本机应用通知”。
+- [x] 语音、本机嵌入语音和手动输入均以输入框最新完整文字重新解析日期/时刻；删除日期或时刻文字同步清理旧值；无日期默认当天，已过去时刻顺延明天；编辑提示压缩为一行；日期/时刻示例使用当前日期和当前时间后两小时整点。
+- [x] 首页快速输入箭头直接提交不进入编辑页；无指定符号时使用“其他”分类中的闹钟符号。
+- [x] Android 自定义背景采用 centerCrop；原生壁纸按设备显示尺寸生成并对 URI、Bitmap、WallpaperManager 异常提供明确失败反馈；失效自定义 URI 会降级到内置背景；Pixel Fold / Android 17 真机尚未测试。
+- [x] `pnpm check`、`pnpm test`、`pnpm lint`、`git diff --check`、Expo Web export 通过；Preview/Android development build/Pixel Fold 真机分别记录为 `NOT_TESTED` 或待真机验收。

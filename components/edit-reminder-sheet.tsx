@@ -17,6 +17,9 @@ import type { NewTodoInput } from "@/hooks/use-reminder-store";
 import {
   formatDateInputValue,
   formatTimeInputValue,
+  getDateInputPlaceholder,
+  getDefaultDateForTime,
+  getTimeInputPlaceholder,
   isValidBadge,
   parseDateInput,
   parseTimeInput,
@@ -66,23 +69,40 @@ export function EditReminderSheet({
   const [category, setCategory] = useState<(typeof SYMBOL_CATEGORIES)[number]>("社交");
   const [expandedCategory, setExpandedCategory] = useState<(typeof SYMBOL_CATEGORIES)[number] | null>("社交");
   const [error, setError] = useState<string | null>(null);
-  const applySpeechTranscript = useCallback((transcript: string) => {
-    const draft = parseSpeechTranscript(transcript, new Date());
-    setText(Array.from(draft.rawTranscript || draft.parsedText || transcript).slice(0, 48).join(""));
-    if (draft.parsedDate) setOccurDate(formatDateInputValue(draft.parsedDate));
-    if (draft.parsedTime) setOccurTime(formatTimeInputValue(draft.parsedTime));
+  const resetTranscriptRef = useRef<() => void>(() => undefined);
+  const reconcileText = useCallback((value: string) => {
+    const now = new Date();
+    const draft = parseSpeechTranscript(value, now);
+    const visibleText = truncateReminderText(value, 12);
+    setText(visibleText);
+    if (!value.trim()) {
+      setOccurDate("");
+      setOccurTime("");
+      setError(null);
+      resetTranscriptRef.current();
+      return;
+    }
+    setOccurDate(
+      draft.parsedDate
+        ? formatDateInputValue(draft.parsedDate, now)
+        : draft.parsedTime
+          ? formatDateInputValue(getDefaultDateForTime(draft.parsedTime, now), now)
+          : getDateInputPlaceholder(now),
+    );
+    setOccurTime(draft.parsedTime ? formatTimeInputValue(draft.parsedTime) : "");
     setError(draft.parseWarnings[0] ?? null);
   }, []);
+  const applySpeechTranscript = useCallback((transcript: string) => {
+    reconcileText(transcript);
+  }, [reconcileText]);
   const speech = useSpeechRecognition(applySpeechTranscript);
   const resetTranscript = speech.resetTranscript;
-  const handleTextChange = useCallback((value: string) => {
-    const draft = parseSpeechTranscript(value, new Date());
-    setText(Array.from(value).slice(0, 48).join(""));
-    if (!value.trim()) resetTranscript();
-    if (draft.parsedDate) setOccurDate(formatDateInputValue(draft.parsedDate));
-    if (draft.parsedTime) setOccurTime(formatTimeInputValue(draft.parsedTime));
-    if (draft.parsedDate || draft.parsedTime) setError(draft.parseWarnings[0] ?? null);
+  useEffect(() => {
+    resetTranscriptRef.current = resetTranscript;
   }, [resetTranscript]);
+  const handleTextChange = useCallback((value: string) => {
+    reconcileText(value);
+  }, [reconcileText]);
   const startSpeech = speech.start;
   const keyboardVisible = useRef(false);
 
@@ -124,8 +144,10 @@ export function EditReminderSheet({
       setError("先写下这件事，再保存");
       return;
     }
-    const normalizedDate = occurDate.trim() ? parseDateInput(occurDate) : null;
     const normalizedTime = occurTime.trim() ? parseTimeInput(occurTime) : null;
+    const normalizedDate = occurDate.trim()
+      ? parseDateInput(occurDate)
+      : parseDateInput(normalizedTime ? getDefaultDateForTime(normalizedTime) : getDateInputPlaceholder());
     if (occurDate.trim() && !normalizedDate) {
       setError("日期请输入 4 位 MMDD，例如 1117；也可输入 8 位 YYYYMMDD");
       return;
@@ -213,7 +235,7 @@ export function EditReminderSheet({
                 onChangeText={handleTextChange}
                 placeholder="例如：明天 0930 培训"
                 placeholderTextColor="#A5AAA3"
-                maxLength={48}
+                maxLength={12}
                 returnKeyType="done"
                 className="h-[54px] flex-1 rounded-2xl border-2 border-[#17302D] bg-[#F6F2E9] px-4 py-3 text-[17px] text-[#17302D]"
               />
@@ -234,7 +256,7 @@ export function EditReminderSheet({
               </Pressable>
             </View>
             <Text className="mt-2 text-[11px] text-[#89938C]">
-              {speech.isListening ? "正在听，请说出日期、时刻和事项…" : "语音结果会先填入编辑区，你可以修改后再保存"}
+              {speech.isListening ? "正在听，请说出日期、时刻和事项…" : "语音结果会填入编辑区；日期和时刻会按编辑区最新文字智能识别并自动填入"}
             </Text>
             {speech.error ? <Text className="mt-2 text-[12px] text-[#C96857]">{speech.error}</Text> : null}
 
@@ -247,7 +269,7 @@ export function EditReminderSheet({
                 <TextInput
                   value={occurDate}
                   onChangeText={(value) => setOccurDate(value.replace(/\D/g, "").slice(0, 8))}
-                  placeholder="1117 / 20261117"
+                  placeholder={getDateInputPlaceholder()}
                   placeholderTextColor="#A5AAA3"
                   keyboardType="number-pad"
                   className="rounded-2xl border border-[#E2DED2] bg-[#F6F2E9] px-3 py-3 text-[14px] text-[#17302D]"
@@ -261,7 +283,7 @@ export function EditReminderSheet({
                 <TextInput
                   value={occurTime}
                   onChangeText={(value) => setOccurTime(value.replace(/\D/g, "").slice(0, 4))}
-                  placeholder="0930"
+                  placeholder={getTimeInputPlaceholder()}
                   placeholderTextColor="#A5AAA3"
                   keyboardType="number-pad"
                   className="rounded-2xl border border-[#E2DED2] bg-[#F6F2E9] px-3 py-3 text-[14px] text-[#17302D]"

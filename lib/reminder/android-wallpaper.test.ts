@@ -55,6 +55,17 @@ describe("Android lock-screen projection", () => {
     expect(text).not.toContain("去银行");
   });
 
+  it("truncates projected text to 12 characters and includes shared metadata", () => {
+    const payload = createAndroidWallpaperPayload(
+      [item({ text: "一二三四五六七八九十百千万", isImportant: true, isUrgent: true })],
+      settings("TEXT_SYMBOL"),
+      new Date(2026, 10, 20, 0, 0),
+    );
+    expect(payload.items[0].text).toBe("一二三四五六七八九十百千");
+    expect(payload.items[0].meta).toContain("紧急");
+    expect(payload.items[0].meta).toContain("重要");
+  });
+
   it("keeps hidden fields out of the text-only widget projection", () => {
     const text = buildAndroidWidgetText([item()], settings("TEXT"));
     expect(text).toContain("去银行");

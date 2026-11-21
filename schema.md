@@ -2,7 +2,7 @@
 
 ## 1. 技术栈侦测登记
 
-- 最后侦测日期：2026-11-20
+- 最后侦测日期：2026-11-21
 - 数据模式：多模式；产品事项使用纯本地 AsyncStorage，starter 服务保留 Drizzle/MySQL 用户表
 - 数据库引擎与版本：MySQL（starter 配置；本轮未新增或修改数据库表）
 - ORM / SDK：Drizzle ORM `drizzle-orm`，版本以 `package.json` 为准
@@ -35,11 +35,15 @@
 
 ### CHANGE-010 数据策略
 
-在既有 `lockremind.todo-items.v2` JSON 中加入兼容字段 `showOnLockScreen`；旧记录缺失时由 `migrateItem()` 解释为 `true`。关闭只影响通知与锁屏/原生投影，不改变事项的 ACTIVE 状态。保存入口使用 `truncateReminderText()` 取前 10 个 Unicode 字符；日期与时刻仍保存为内部规范化值。
+在既有 `lockremind.todo-items.v2` JSON 中加入兼容字段 `showOnLockScreen`；旧记录缺失时由 `migrateItem()` 解释为 `true`。关闭只影响通知与锁屏/原生投影，不改变事项的 ACTIVE 状态。保存入口使用 `truncateReminderText()` 取前 12 个 Unicode 字符；日期与时刻仍保存为内部规范化值。
 
 ### CHANGE-012 数据策略
 
 在既有 `lockremind.display-settings.v1` JSON 中增加应用层字段 `DisplaySettings.lockScreenPosition`，允许值为 `TOP`、`CENTER`、`BOTTOM`，默认值为 `CENTER`。这是本地显示偏好，不新增数据库表、不改变事项实体、不上传服务端；旧设置缺失或非法时由 `normalizeDisplaySettings()` 安全回退为 `CENTER`。
+
+### CHANGE-013 数据策略
+
+本轮不新增持久化 key，不改变 `TodoItem` 字段或 AsyncStorage schema 版本。提醒文字上限统一由 `truncateReminderText()` 调整为 12 个 Unicode 字符，兼容读取时也按新上限规范化。语音/手动编辑只向既有 `text`、`occurDate`、`occurTime` 写入规范化值；没有日期表达时由编辑层按当天/已过去时刻顺延规则生成日期。Android 原生模块只读取 JS 投影 payload，不成为事项数据源。
 
 ## 3. 正式数据库表登记
 
@@ -60,3 +64,4 @@
 | 2026-11-17 | 本地存储 | CHANGE-009 仅改变日期/时刻输入展示与校验；内部字段和 schema 版本不变 | `lib/reminder/rules.ts`、`components/edit-reminder-sheet.tsx` | `pnpm check`、`pnpm test` | 兼容旧 `YYYY-MM-DD`/`HH:mm` 数据；回滚不删除本地数据 |
 | 2026-11-18 | 本地存储 | CHANGE-010 增加 `showOnLockScreen` 兼容字段和 10 字短提醒保存规则；无新 key | `lib/reminder/types.ts`、`hooks/use-reminder-store.ts`、`lib/reminder/rules.ts` | 待本轮最终检查 | 旧记录默认开启；回滚代码不删除本地数据 |
 | 2026-11-20 | 本地存储 | CHANGE-012 增加 `DisplaySettings.lockScreenPosition` 三档位置偏好；无新 key，旧设置安全回退 | `lib/reminder/types.ts`、`lib/reminder/backgrounds.ts`、`hooks/use-reminder-store.ts` | 待本轮最终检查 | 仅影响预览和 Android 壁纸布局；回滚代码不删除本地数据 |
+| 2026-11-21 | 本地存储 | CHANGE-013 将提醒文字保存/展示上限统一为 12 个 Unicode 字符；保留现有 key、字段和迁移边界 | `lib/reminder/rules.ts`、`hooks/use-reminder-store.ts`、`components/edit-reminder-sheet.tsx` | `pnpm check`、`pnpm test`、`pnpm lint`、`git diff --check`、Expo Web export PASS；Android/Pixel Fold NOT_TESTED | 旧 v2 数据按新上限兼容读取；回滚不删除本地数据 |
