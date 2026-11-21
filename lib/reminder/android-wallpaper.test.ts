@@ -71,4 +71,19 @@ describe("Android lock-screen projection", () => {
     expect(text).toContain("去银行");
     expect(text).not.toContain("▣");
   });
+
+  it("sorts native output by the current occurrence and recalculates the status color", () => {
+    const now = new Date(2026, 10, 20, 10, 0);
+    const payload = createAndroidWallpaperPayload(
+      [
+        item({ id: "green", text: "远期", occurDate: "2026-11-21", occurTime: "12:00" }),
+        item({ id: "red", text: "临近", occurDate: "2026-11-20", occurTime: "11:00" }),
+        item({ id: "gray", text: "到点", occurDate: "2026-11-20", occurTime: "09:00" }),
+      ],
+      settings("TEXT_SYMBOL"),
+      now,
+    );
+    expect(payload.items.map((entry) => entry.id)).toEqual(["red", "green", "gray"]);
+    expect(payload.items.map((entry) => entry.statusColor)).toEqual(["#C96857", "#6FA77A", "#8D9591"]);
+  });
 });

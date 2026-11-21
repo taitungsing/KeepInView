@@ -8,6 +8,7 @@ import type { DisplaySettings, TodoItem } from "@/lib/reminder/types";
 interface ReminderPreviewProps {
   items: TodoItem[];
   settings: DisplaySettings;
+  now?: Date;
   expanded?: boolean;
   onPublish?: () => void;
   publishBusy?: boolean;
@@ -17,7 +18,7 @@ function symbolFor(item: TodoItem): string {
   return item.symbolType === "textBadge" ? item.symbolValue : getReminderSymbol(item.symbolValue, item.symbolType).label;
 }
 
-export function ReminderPreview({ items, settings, expanded = false, onPublish, publishBusy = false }: ReminderPreviewProps) {
+export function ReminderPreview({ items, settings, now = new Date(), expanded = false, onPublish, publishBusy = false }: ReminderPreviewProps) {
   const background = getBackgroundForSettings(settings);
   const presentation = getBackgroundPresentation(background.id);
   const projection = getDisplayProjection(settings.displayMode);
@@ -74,7 +75,7 @@ export function ReminderPreview({ items, settings, expanded = false, onPublish, 
           {visibleItems.length ? (
             <View className="gap-3">
               {visibleItems.map((item) => {
-                const stage = getColorStage(item);
+                const stage = getColorStage(item, now);
                 const stageColor = stageColors[stage];
                 const symbol = symbolFor(item);
                 return (

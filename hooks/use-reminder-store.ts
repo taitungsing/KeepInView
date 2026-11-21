@@ -4,11 +4,11 @@ import { DEFAULT_DISPLAY_SETTINGS } from "@/lib/reminder/backgrounds";
 import {
   createId,
   getLocalDateString,
-  getOccurrenceAt,
   parseDateInput,
   parseTimeInput,
   truncateReminderText,
 } from "@/lib/reminder/rules";
+import { syncAndroidWallpaperRefreshes } from "@/lib/reminder/android-wallpaper";
 import { rebuildReminderNotifications } from "@/lib/reminder/notifications";
 import { getReminderSymbol } from "@/lib/reminder/symbols";
 import type { DisplaySettings, LockScreenPosition, SymbolType, TodoItem } from "@/lib/reminder/types";
@@ -73,15 +73,6 @@ function migrateItem(raw: unknown): TodoItem | null {
   };
 }
 
-function sortItems(items: TodoItem[]): TodoItem[] {
-  return [...items].sort((a, b) => {
-    const aOccurrence = getOccurrenceAt(a)?.getTime() ?? Number.POSITIVE_INFINITY;
-    const bOccurrence = getOccurrenceAt(b)?.getTime() ?? Number.POSITIVE_INFINITY;
-    if (aOccurrence !== bOccurrence) return aOccurrence - bOccurrence;
-    return a.createdAt.localeCompare(b.createdAt);
-  });
-}
-
 function normalizeDisplaySettings(raw: unknown): DisplaySettings {
   const value = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
   const lockScreenPosition: LockScreenPosition =
@@ -123,6 +114,10 @@ export function useReminderStore() {
     } else if (result.status === "SYNCED" || result.status === "DISABLED") {
       setNotificationNotice(null);
     }
+    const wallpaperRefresh = await syncAndroidWallpaperRefreshes(nextItems, nextSettings);
+    if (wallpaperRefresh.status === "FAILED") {
+      setNotificationNotice("提醒已保存，但后台锁屏颜色自动刷新暂时不可用；打开 App 或手动发布仍会更新。");
+    }
   }, []);
 
   const load = useCallback(async () => {
@@ -138,8 +133,9 @@ export function useReminderStore() {
         ? parsedItems.map(migrateItem).filter((item): item is TodoItem => Boolean(item))
         : [];
       const nextSettings = normalizeDisplaySettings(storedSettings ? JSON.parse(storedSettings) : null);
-      setItems(sortItems(migratedItems));
+      setItems(migratedItems);
       setSettings({ ...DEFAULT_DISPLAY_SETTINGS, ...nextSettings });
+      void syncAndroidWallpaperRefreshes(migratedItems, nextSettings);
     } catch {
       setError("本机提醒数据暂时无法读取");
     } finally {
@@ -173,7 +169,7 @@ export function useReminderStore() {
         updatedAt: now,
         completedAt: null,
       };
-      const nextItems = sortItems([nextItem, ...items]);
+      const nextItems = [...items, nextItem];
       setItems(nextItems);
       await persistItems(nextItems);
       void syncNotifications(nextItems, settings);
@@ -205,12 +201,10 @@ export function useReminderStore() {
         showOnLockScreen: patch.showOnLockScreen === undefined ? current.showOnLockScreen : patch.showOnLockScreen,
       };
       if (!isValidInput(normalizedInput) || !normalizedInput.symbolValue) return false;
-      const nextItems = sortItems(
-        items.map((item) =>
-          item.id === id
-            ? { ...item, ...normalizedInput, updatedAt: new Date().toISOString() }
-            : item,
-        ),
+      const nextItems = items.map((item) =>
+        item.id === id
+          ? { ...item, ...normalizedInput, updatedAt: new Date().toISOString() }
+          : item,
       );
       setItems(nextItems);
       await persistItems(nextItems);
@@ -243,7 +237,7 @@ export function useReminderStore() {
           updatedAt: now,
         } as TodoItem;
       });
-      setItems(sortItems(nextItems));
+      setItems(nextItems);
       await persistItems(nextItems);
       void syncNotifications(nextItems, settings);
     },
@@ -263,7 +257,7 @@ export function useReminderStore() {
             }
           : item,
       );
-      setItems(sortItems(nextItems));
+      setItems(nextItems);
       await persistItems(nextItems);
       void syncNotifications(nextItems, settings);
     },
@@ -277,7 +271,7 @@ export function useReminderStore() {
           ? { ...item, status: "DELETED" as const, updatedAt: new Date().toISOString() }
           : item,
       );
-      setItems(sortItems(nextItems));
+      setItems(nextItems);
       await persistItems(nextItems);
       void syncNotifications(nextItems, settings);
     },

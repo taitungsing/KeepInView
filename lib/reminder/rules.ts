@@ -128,6 +128,24 @@ export function getOccurrenceAt(
   return combineLocalDateTime(item.occurDate, item.occurTime);
 }
 
+export function sortLockScreenItems<T extends Pick<TodoItem, "occurDate" | "occurTime" | "repeatDaily" | "createdAt">>(
+  items: T[],
+  now = new Date(),
+): T[] {
+  return items
+    .map((item, index) => ({ item, index, occurrence: getOccurrenceAt(item, now) }))
+    .sort((a, b) => {
+      const aTime = a.occurrence?.getTime();
+      const bTime = b.occurrence?.getTime();
+      const aGroup = aTime === undefined ? 2 : aTime <= now.getTime() ? 1 : 0;
+      const bGroup = bTime === undefined ? 2 : bTime <= now.getTime() ? 1 : 0;
+      if (aGroup !== bGroup) return aGroup - bGroup;
+      if (aTime !== undefined && bTime !== undefined && aTime !== bTime) return aTime - bTime;
+      return a.index - b.index;
+    })
+    .map(({ item }) => item);
+}
+
 export function getColorStage(
   item: Pick<TodoItem, "occurDate" | "occurTime" | "repeatDaily" | "status">,
   now = new Date(),

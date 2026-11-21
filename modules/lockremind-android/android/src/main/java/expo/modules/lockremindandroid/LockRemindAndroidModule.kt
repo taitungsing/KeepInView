@@ -75,10 +75,45 @@ class LockRemindAndroidModule : Module() {
       mapOf("status" to "UPDATED")
     }
 
+    AsyncFunction("scheduleLockScreenWallpaperRefreshes") { payload: Map<String, Any?> ->
+      val context = appContext.reactContext
+        ?: throw IllegalStateException("Android context is unavailable")
+      WallpaperRefreshScheduler.schedule(context, payload)
+      mapOf("status" to "SCHEDULED", "message" to "已安排锁屏状态自动刷新")
+    }
+
     Function("isAvailable") {
       appContext.reactContext != null
     }
   }
+
+  companion object {
+    internal fun applyPayload(context: Context, payload: Map<String, Any?>): Boolean {
+      val bitmap = renderWallpaper(payload, context)
+      val outputFile = File(context.cacheDir, "lockremind-lockscreen-background.png")
+      try {
+        FileOutputStream(outputFile).use { stream ->
+          if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)) {
+            throw IllegalStateException("锁屏壁纸图片编码失败")
+          }
+        }
+        val wallpaperManager = WallpaperManager.getInstance(context)
+        try {
+          wallpaperManager.setBitmap(bitmap, null, true, WallpaperManager.FLAG_LOCK)
+        } catch (primaryError: Throwable) {
+          try {
+            FileInputStream(outputFile).use { stream ->
+              wallpaperManager.setStream(stream, null, true, WallpaperManager.FLAG_LOCK)
+            }
+          } catch (fallbackError: Throwable) {
+            throw IllegalStateException(fallbackError.message ?: primaryError.message ?: "系统拒绝了锁屏壁纸设置", fallbackError)
+          }
+        }
+        return true
+      } finally {
+        if (!bitmap.isRecycled) bitmap.recycle()
+      }
+    }
 
   private fun renderWallpaper(payload: Map<String, Any?>, context: Context): Bitmap {
     val (width, height) = targetDimensions(context)
@@ -105,7 +140,21 @@ class LockRemindAndroidModule : Module() {
       typeface = android.graphics.Typeface.create("sans", android.graphics.Typeface.NORMAL)
     }
 
-    val items = payload["items"] as? List<*> ?: emptyList<Any?>()
+    val nowMillis = System.currentTimeMillis()
+    val rawItems = (payload["items"] as? List<*>)
+      ?.mapIndexedNotNull { index, raw ->
+        val item = raw as? Map<*, *> ?: return@mapIndexedNotNull null
+        Triple(index, item, occurrenceFor(item, nowMillis))
+      }
+      ?: emptyList()
+    val items = rawItems.sortedWith(compareBy<Triple<Int, Map<*, *>, Long?>> {
+      val occurrence = it.third
+      when {
+        occurrence == null -> 2
+        occurrence <= nowMillis -> 1
+        else -> 0
+      }
+    }.thenBy { it.third ?: Long.MAX_VALUE }.thenBy { it.first })
     val showText = displayMode == "TEXT" || displayMode == "TEXT_SYMBOL"
     val showSymbol = displayMode == "SYMBOL" || displayMode == "TEXT_SYMBOL"
     val cardHeight = 124f * scale
@@ -121,13 +170,14 @@ class LockRemindAndroidModule : Module() {
     muted.textSize = 18f * scale
     canvas.drawText("保持清楚，也保持一点隐私", 34f * scale, firstTop - 2f * scale, muted)
 
-    items.take(10).forEachIndexed { index, rawItem ->
-      val item = rawItem as? Map<*, *> ?: return@forEachIndexed
+    items.take(10).forEachIndexed { index, sortedItem ->
+      val item = sortedItem.second
       val top = firstTop + 24f * scale + index * rowHeight
-      val statusColor = parseColorOrDefault(item["statusColor"] as? String, "#6FA77A")
+      val occurrence = sortedItem.third
+      val statusColor = statusColorFor(occurrence, nowMillis, item["statusColor"] as? String)
       val text = (item["text"] as? String ?: "").take(12)
       val symbol = item["symbol"] as? String ?: "⏰"
-      val meta = item["meta"] as? String ?: (item["time"] as? String ?: "未设时间")
+      val meta = refreshMeta(item["meta"] as? String ?: (item["time"] as? String ?: "未设时间"), occurrence, nowMillis)
 
       val card = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.argb(222, 255, 252, 246)
@@ -176,6 +226,47 @@ class LockRemindAndroidModule : Module() {
       canvas.drawText("暂时没有要显示的提醒", 34f * scale, firstTop + 72f * scale, muted)
     }
     return bitmap
+  }
+
+  private fun occurrenceFor(item: Map<*, *>, nowMillis: Long): Long? {
+    val time = item["occurTime"] as? String
+    if (item["repeatDaily"] == true && time != null) {
+      val parts = time.split(":")
+      if (parts.size == 2) {
+        val hour = parts[0].toIntOrNull() ?: return null
+        val minute = parts[1].toIntOrNull() ?: return null
+        val calendar = java.util.Calendar.getInstance().apply {
+          timeInMillis = nowMillis
+          set(java.util.Calendar.HOUR_OF_DAY, hour)
+          set(java.util.Calendar.MINUTE, minute)
+          set(java.util.Calendar.SECOND, 0)
+          set(java.util.Calendar.MILLISECOND, 0)
+        }
+        if (calendar.timeInMillis <= nowMillis) calendar.add(java.util.Calendar.DAY_OF_YEAR, 1)
+        return calendar.timeInMillis
+      }
+    }
+    return when (val value = item["occurrenceAt"]) {
+      is Number -> value.toLong()
+      is String -> value.toLongOrNull()
+      else -> null
+    }
+  }
+
+  private fun statusColorFor(occurrence: Long?, nowMillis: Long, fallback: String?): Int {
+    val deltaHours = if (occurrence == null) Double.POSITIVE_INFINITY else (occurrence - nowMillis).toDouble() / (60 * 60 * 1000)
+    return when {
+      deltaHours <= 0 -> Color.parseColor("#8D9591")
+      deltaHours <= 2 -> Color.parseColor("#C96857")
+      deltaHours <= 24 -> Color.parseColor("#C79C4A")
+      fallback != null -> parseColorOrDefault(fallback, "#6FA77A")
+      else -> Color.parseColor("#6FA77A")
+    }
+  }
+
+  private fun refreshMeta(meta: String, occurrence: Long?, nowMillis: Long): String {
+    val withoutStatus = meta.replace(" · 到点", "")
+    return if (occurrence != null && occurrence <= nowMillis) "$withoutStatus · 到点" else withoutStatus
   }
 
   private fun targetDimensions(context: Context): Pair<Int, Int> {
@@ -279,4 +370,5 @@ class LockRemindAndroidModule : Module() {
       canvas.drawPath(path, paint)
     }
   }
+}
 }

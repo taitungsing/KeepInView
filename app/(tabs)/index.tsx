@@ -23,7 +23,7 @@ import { useReminderStore } from "@/hooks/use-reminder-store";
 import { BACKGROUNDS, getAvailableBackgrounds, getBackgroundForSettings } from "@/lib/reminder/backgrounds";
 import { applyAndroidLockScreen } from "@/lib/reminder/android-wallpaper";
 import { CUSTOM_BACKGROUND_ID, persistCustomBackground, removeCustomBackground } from "@/lib/reminder/custom-background";
-import { getColorStage, getDefaultDateForTime, getLocalDateString, stageColors } from "@/lib/reminder/rules";
+import { getColorStage, getDefaultDateForTime, getLocalDateString, sortLockScreenItems, stageColors } from "@/lib/reminder/rules";
 import { parseSpeechTranscript } from "@/lib/reminder/speech-parser";
 import type { DisplayMode, LockScreenPosition, TodoItem } from "@/lib/reminder/types";
 
@@ -79,7 +79,7 @@ function ReminderHome() {
     };
   }, []);
 
-  const lockScreenItems = store.lockScreenItems;
+  const lockScreenItems = useMemo(() => sortLockScreenItems(store.lockScreenItems, now), [now, store.lockScreenItems]);
   const selectedBackground = getBackgroundForSettings(store.settings);
   const availableBackgrounds = getAvailableBackgrounds(store.settings);
   const stages = useMemo(
@@ -290,6 +290,7 @@ function ReminderHome() {
               <ReminderPreview
                 items={lockScreenItems}
                 settings={store.settings}
+                now={now}
                 onPublish={Platform.OS === "android" ? () => void applyAndroidWallpaper() : undefined}
                 publishBusy={wallpaperBusy}
               />
@@ -298,6 +299,7 @@ function ReminderHome() {
               <Text className="text-[12px] font-semibold text-[#6F7C75]">锁屏预览 · {selectedBackground.name}</Text>
               <Text className="text-[11px] font-medium text-[#8B958F]">{LOCK_SCREEN_POSITIONS.find((option) => option.id === store.settings.lockScreenPosition)?.label}显示</Text>
             </View>
+            <Text className="mt-1 text-[10px] leading-4 text-[#8B958F]">锁屏提醒按发生时间排序，临近事项优先，到点事项置底</Text>
           </View>
 
           <View className="mt-4 rounded-[22px] border border-[#E2DED2] bg-[#F9F6EF] p-4">
@@ -602,7 +604,7 @@ function ReminderHome() {
               </Pressable>
             </View>
             <ScrollView showsVerticalScrollIndicator={false}>
-              <ReminderPreview items={lockScreenItems} settings={store.settings} expanded />
+              <ReminderPreview items={lockScreenItems} settings={store.settings} now={now} expanded />
             </ScrollView>
           </View>
         </View>

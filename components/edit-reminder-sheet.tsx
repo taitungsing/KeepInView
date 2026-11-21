@@ -256,7 +256,7 @@ export function EditReminderSheet({
               </Pressable>
             </View>
             <Text className="mt-2 text-[11px] text-[#89938C]">
-              {speech.isListening ? "正在听，请说出日期、时刻和事项…" : "语音结果会填入编辑区；日期和时刻会按编辑区最新文字智能识别并自动填入"}
+              {speech.isListening ? "正在听，请说出日期、时刻和事项…" : "日期和时刻会按编辑区最新文字智能识别并自动填入"}
             </Text>
             {speech.error ? <Text className="mt-2 text-[12px] text-[#C96857]">{speech.error}</Text> : null}
 

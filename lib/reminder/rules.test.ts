@@ -11,6 +11,7 @@ import {
   getTimeInputPlaceholder,
   parseDateInput,
   parseTimeInput,
+  sortLockScreenItems,
   truncateReminderText,
 } from "./rules";
 
@@ -47,6 +48,28 @@ describe("getColorStage", () => {
 
   it("does not keep completed reminders in a live color stage", () => {
     expect(getColorStage({ ...itemAt(atHours(1)), status: "COMPLETED" }, now)).toBe("GRAY");
+  });
+});
+
+describe("sortLockScreenItems", () => {
+  it("sorts lock-screen output by nearest future occurrence and keeps incomplete items last", () => {
+    const items = [
+      { id: "incomplete", occurDate: null, occurTime: null, repeatDaily: false, createdAt: "1" },
+      { id: "green", occurDate: getLocalDateString(atHours(25)), occurTime: getLocalTimeString(atHours(25)), repeatDaily: false, createdAt: "2" },
+      { id: "red", occurDate: getLocalDateString(atHours(1)), occurTime: getLocalTimeString(atHours(1)), repeatDaily: false, createdAt: "3" },
+      { id: "gray", occurDate: getLocalDateString(atHours(-1)), occurTime: getLocalTimeString(atHours(-1)), repeatDaily: false, createdAt: "4" },
+      { id: "yellow", occurDate: getLocalDateString(atHours(12)), occurTime: getLocalTimeString(atHours(12)), repeatDaily: false, createdAt: "5" },
+    ];
+    expect(sortLockScreenItems(items, now).map((item) => item.id)).toEqual(["red", "yellow", "green", "gray", "incomplete"]);
+  });
+
+  it("keeps the original order when occurrences are equal", () => {
+    const sameTime = { occurDate: getLocalDateString(atHours(2)), occurTime: getLocalTimeString(atHours(2)), repeatDaily: false };
+    const items = [
+      { id: "first", ...sameTime, createdAt: "later" },
+      { id: "second", ...sameTime, createdAt: "earlier" },
+    ];
+    expect(sortLockScreenItems(items, now).map((item) => item.id)).toEqual(["first", "second"]);
   });
 });
 

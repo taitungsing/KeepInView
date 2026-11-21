@@ -38,6 +38,19 @@
 - [x] `pnpm check`、`pnpm test`（55 passed，1 skipped）、`pnpm lint`、Expo Web 导出和 `git diff --check` 通过；Android 原生构建待 Dashboard/development build。
 - [ ] Cloud checkpoint 推送到 `origin/main`；真实 Pixel APK 安装、语音实时显示、系统设置跳转、壁纸字体与位置效果单独标记 `PASS/FAIL/NOT_TESTED`。
 
+## CHANGE-014：v0.12 锁屏排序、动态状态与后台刷新
+
+**状态：代码实施完成；`pnpm check`、`pnpm test`、`pnpm lint`、`git diff --check`、Expo Web export PASS；Android 原生构建、Preview 截图和 Pixel Fold/Android 17 真机 NOT_TESTED**
+
+- [x] 编辑列表保持输入顺序；锁屏预览和最终壁纸按当前时间排序，已到点及无完整时间事项置底。
+- [x] 预览、JS payload 和原生 Canvas 按当前时间实时计算绿色、黄色、红色、灰色状态。
+- [x] 放大原生符号、提醒文字和下行元信息，并保留屏幕边缘安全边距。
+- [x] 增加排序说明，删除已废弃的语音结果重复提示。
+- [x] 增加 Android AlarmManager 后台刷新调度、SharedPreferences payload 缓存和开机恢复接收器。
+- [x] 后台刷新按发生前 24 小时、前 2 小时、到点安排；关闭锁屏同步、完成或删除后由最新 payload 取消旧计划。
+- [x] 更新 `schema.md`：本轮不新增产品事项 key、字段、数据库表或云端写入；调度缓存属于设备本地运行状态。
+- [ ] Android Kotlin/Gradle 编译、Android development build、Pixel Fold/Android 17 真机与其他厂商设备兼容性验证。
+
 ## CHANGE-013：v0.11 统一显示、语音重解析与 Android 壁纸兼容
 
 **状态：代码实现完成；规格 `SPEC-lockscreen-reminder-wallpaper v0.11` 已确认；真实 Pixel Fold / Android 17 尚未回归**

@@ -1,9 +1,10 @@
-import { formatOccurrenceFromNow, formatReminderMeta, getColorStage, stageColors, truncateReminderText } from "./rules";
+import { formatOccurrenceFromNow, formatReminderMeta, getColorStage, getOccurrenceAt, sortLockScreenItems, stageColors, truncateReminderText } from "./rules";
 import { getReminderSymbol } from "./symbols";
 import type { DisplaySettings, TodoItem } from "./types";
 
 interface NativeLockRemindAndroid {
   applyLockScreenWallpaper(payload: Record<string, unknown>): Promise<{ status: string; path?: string; message?: string; errorCode?: string }>;
+  scheduleLockScreenWallpaperRefreshes(payload: Record<string, unknown>): Promise<{ status: string; message?: string }>;
   updateLockScreenWidget(payload: { widgetText: string }): Promise<{ status: string }>;
   isAvailable(): boolean;
 }
@@ -42,14 +43,16 @@ function errorMessage(error: unknown): string {
 }
 
 export function createAndroidWallpaperPayload(items: TodoItem[], settings: DisplaySettings, now = new Date()) {
+  const visibleItems = sortLockScreenItems(
+    items.filter((item) => item.status === "ACTIVE" && item.showOnLockScreen !== false),
+    now,
+  );
   return {
     backgroundId: settings.backgroundId,
     backgroundUri: settings.customBackgroundUri,
     displayMode: settings.displayMode,
     lockScreenPosition: settings.lockScreenPosition,
-    items: items
-      .filter((item) => item.status === "ACTIVE" && item.showOnLockScreen !== false)
-      .map((item) => {
+    items: visibleItems.map((item) => {
         const stage = getColorStage(item, now);
         return {
           id: item.id,
@@ -58,9 +61,32 @@ export function createAndroidWallpaperPayload(items: TodoItem[], settings: Displ
           time: formatOccurrenceFromNow(item, now),
           meta: formatReminderMeta(item, stage),
           statusColor: stageColors[stage].solid,
+          occurrenceAt: getOccurrenceAt(item, now)?.getTime() ?? null,
+          repeatDaily: item.repeatDaily,
+          occurTime: item.occurTime,
         };
       }),
   };
+}
+
+export type AndroidWallpaperRefreshStatus = "SCHEDULED" | "UNAVAILABLE" | "FAILED" | "NOT_ANDROID";
+
+export async function syncAndroidWallpaperRefreshes(
+  items: TodoItem[],
+  settings: DisplaySettings,
+  now = new Date(),
+): Promise<{ status: AndroidWallpaperRefreshStatus; message?: string }> {
+  if (getPlatformOS() !== "android") return { status: "NOT_ANDROID" };
+  const nativeModule = getNativeModule();
+  if (!nativeModule || !nativeModule.scheduleLockScreenWallpaperRefreshes) return { status: "UNAVAILABLE" };
+  try {
+    const result = await nativeModule.scheduleLockScreenWallpaperRefreshes(createAndroidWallpaperPayload(items, settings, now));
+    return result.status === "SCHEDULED"
+      ? { status: "SCHEDULED", message: result.message }
+      : { status: "FAILED", message: result.message ?? "后台壁纸刷新暂时无法排程" };
+  } catch (error) {
+    return { status: "FAILED", message: errorMessage(error) };
+  }
 }
 
 export function buildAndroidWidgetText(items: TodoItem[], settings: DisplaySettings, now = new Date()): string {
