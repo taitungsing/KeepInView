@@ -10,7 +10,7 @@ import {
 } from "@/lib/reminder/rules";
 import { syncAndroidWallpaperRefreshes } from "@/lib/reminder/android-wallpaper";
 import { rebuildReminderNotifications } from "@/lib/reminder/notifications";
-import { getReminderSymbol } from "@/lib/reminder/symbols";
+import { DEFAULT_REMINDER_SYMBOL_ID, getReminderSymbol } from "@/lib/reminder/symbols";
 import type { DisplaySettings, LockScreenPosition, SymbolType, TodoItem } from "@/lib/reminder/types";
 
 const ITEMS_KEY = "lockremind.todo-items.v2";
@@ -45,11 +45,13 @@ function migrateItem(raw: unknown): TodoItem | null {
   const legacy = dateAndTimeFromLegacy(value.occurAt);
   const occurDate = typeof value.occurDate === "string" ? parseDateInput(value.occurDate) : legacy.occurDate;
   const occurTime = typeof value.occurTime === "string" ? parseTimeInput(value.occurTime) : legacy.occurTime;
-  const symbolId = typeof value.symbolId === "string" ? value.symbolId : "dot";
-  const symbolType = value.symbolType === "textBadge" ? "textBadge" : "emoji";
+  const symbolId = typeof value.symbolId === "string" && value.symbolId.trim() ? value.symbolId : DEFAULT_REMINDER_SYMBOL_ID;
+  const rawSymbolValue = typeof value.symbolValue === "string" ? value.symbolValue : "";
+  const hasSymbolValue = rawSymbolValue.trim().length > 0;
+  const symbolType = value.symbolType === "textBadge" && hasSymbolValue ? "textBadge" : "emoji";
   const symbolValue =
-    typeof value.symbolValue === "string"
-      ? value.symbolValue
+    hasSymbolValue
+      ? rawSymbolValue
       : getReminderSymbol(symbolId).label;
   const status = value.status === "COMPLETED" || value.status === "DELETED" ? value.status : "ACTIVE";
   const createdAt = typeof value.createdAt === "string" ? value.createdAt : new Date().toISOString();

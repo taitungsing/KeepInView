@@ -51,6 +51,17 @@
 - [x] 更新 `schema.md`：本轮不新增产品事项 key、字段、数据库表或云端写入；调度缓存属于设备本地运行状态。
 - [ ] Android Kotlin/Gradle 编译、Android development build、Pixel Fold/Android 17 真机与其他厂商设备兼容性验证。
 
+## CHANGE-015：v0.13 默认闹钟符号与 Android 壁纸排版
+
+**状态：代码实施完成；`pnpm check`、`pnpm test`、`pnpm lint`、`git diff --check`、Expo Web export PASS；APK 构建 FAIL（Sandbox 无 Android SDK/adb）；真机 NOT_TESTED**
+
+- [x] 首页快速输入、右上角语音新建和编辑弹窗新建统一默认使用其他分类的 alarm 符号。
+- [x] 旧数据缺少 `symbolId` 或 `symbolValue` 时迁移为 `emoji/alarm`；已有明确 dot 或其他符号保持不变。
+- [x] Android 原生壁纸实际增大符号框、符号字号、主文字字号、下行元信息字号、卡片高度、行距、描边和左右安全边距。
+- [x] 增加默认符号映射回归测试；全量测试 64 passed、1 skipped。
+- [x] 尝试 Expo Android release 构建；prebuild 成功，但因 `ANDROID_HOME`/`ANDROID_SDK_ROOT` 和 `adb` 缺失无法生成 APK，临时 android 目录已清理。
+- [ ] 新 APK 安装到 Pixel Fold / Android 17，验证真实锁屏排版与默认符号。
+
 ## CHANGE-013：v0.11 统一显示、语音重解析与 Android 壁纸兼容
 
 **状态：代码实现完成；规格 `SPEC-lockscreen-reminder-wallpaper v0.11` 已确认；真实 Pixel Fold / Android 17 尚未回归**

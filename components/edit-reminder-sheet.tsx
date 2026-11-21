@@ -26,7 +26,7 @@ import {
   truncateReminderText,
 } from "@/lib/reminder/rules";
 import { parseSpeechTranscript } from "@/lib/reminder/speech-parser";
-import { REMINDER_SYMBOLS, SYMBOL_CATEGORIES } from "@/lib/reminder/symbols";
+import { DEFAULT_REMINDER_SYMBOL_ID, REMINDER_SYMBOLS, SYMBOL_CATEGORIES } from "@/lib/reminder/symbols";
 import type { SymbolType, TodoItem } from "@/lib/reminder/types";
 
 function initialDate(item: TodoItem | null): string {
@@ -62,7 +62,7 @@ export function EditReminderSheet({
   const [isImportant, setIsImportant] = useState(item?.isImportant ?? false);
   const [isUrgent, setIsUrgent] = useState(item?.isUrgent ?? false);
   const [symbolType, setSymbolType] = useState<SymbolType>(item?.symbolType ?? "emoji");
-  const [symbolValue, setSymbolValue] = useState(item?.symbolValue ?? "•");
+  const [symbolValue, setSymbolValue] = useState(item?.symbolValue ?? DEFAULT_REMINDER_SYMBOL_ID);
   const [customSymbolType, setCustomSymbolType] = useState<SymbolType>("textBadge");
   const [customSymbolInput, setCustomSymbolInput] = useState(item?.symbolType === "textBadge" ? item.symbolValue : "");
   const [repeatDaily, setRepeatDaily] = useState(item?.repeatDaily ?? false);

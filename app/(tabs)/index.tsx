@@ -25,6 +25,7 @@ import { applyAndroidLockScreen } from "@/lib/reminder/android-wallpaper";
 import { CUSTOM_BACKGROUND_ID, persistCustomBackground, removeCustomBackground } from "@/lib/reminder/custom-background";
 import { getColorStage, getDefaultDateForTime, getLocalDateString, sortLockScreenItems, stageColors } from "@/lib/reminder/rules";
 import { parseSpeechTranscript } from "@/lib/reminder/speech-parser";
+import { DEFAULT_REMINDER_SYMBOL_ID } from "@/lib/reminder/symbols";
 import type { DisplayMode, LockScreenPosition, TodoItem } from "@/lib/reminder/types";
 
 const MODES: { id: DisplayMode; label: string; short: string }[] = [
@@ -104,7 +105,7 @@ function ReminderHome() {
       isImportant: false,
       isUrgent: false,
       symbolType: "emoji",
-      symbolValue: "alarm",
+      symbolValue: DEFAULT_REMINDER_SYMBOL_ID,
       repeatDaily: false,
     });
     if (!saved) {

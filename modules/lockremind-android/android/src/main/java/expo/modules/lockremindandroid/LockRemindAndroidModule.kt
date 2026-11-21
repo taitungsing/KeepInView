@@ -157,18 +157,18 @@ class LockRemindAndroidModule : Module() {
     }.thenBy { it.third ?: Long.MAX_VALUE }.thenBy { it.first })
     val showText = displayMode == "TEXT" || displayMode == "TEXT_SYMBOL"
     val showSymbol = displayMode == "SYMBOL" || displayMode == "TEXT_SYMBOL"
-    val cardHeight = 124f * scale
-    val rowHeight = 138f * scale
+    val cardHeight = 158f * scale
+    val rowHeight = 176f * scale
     val firstTop = when (lockScreenPosition) {
       "TOP" -> height * 0.23f
       "BOTTOM" -> height * 0.54f
       else -> height * 0.36f
     }
 
-    ink.textSize = 26f * scale
-    canvas.drawText("锁屏提醒", 34f * scale, firstTop - 28f * scale, ink)
-    muted.textSize = 18f * scale
-    canvas.drawText("保持清楚，也保持一点隐私", 34f * scale, firstTop - 2f * scale, muted)
+    ink.textSize = 30f * scale
+    canvas.drawText("锁屏提醒", 38f * scale, firstTop - 34f * scale, ink)
+    muted.textSize = 20f * scale
+    canvas.drawText("保持清楚，也保持一点隐私", 38f * scale, firstTop - 4f * scale, muted)
 
     items.take(10).forEachIndexed { index, sortedItem ->
       val item = sortedItem.second
@@ -182,13 +182,13 @@ class LockRemindAndroidModule : Module() {
       val card = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.argb(222, 255, 252, 246)
       }
-      val left = 24f * scale
+      val left = 38f * scale
       val right = width - left
-      canvas.drawRoundRect(RectF(left, top, right, top + cardHeight), 24f * scale, 24f * scale, card)
+      canvas.drawRoundRect(RectF(left, top, right, top + cardHeight), 28f * scale, 28f * scale, card)
 
-      var contentX = 44f * scale
+      var contentX = 58f * scale
       if (showSymbol) {
-        val symbolBox = RectF(contentX, top + 14f * scale, contentX + 76f * scale, top + 90f * scale)
+        val symbolBox = RectF(contentX, top + 15f * scale, contentX + 98f * scale, top + 113f * scale)
         val symbolFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
           color = Color.argb(34, Color.red(statusColor), Color.green(statusColor), Color.blue(statusColor))
           style = Paint.Style.FILL
@@ -196,29 +196,29 @@ class LockRemindAndroidModule : Module() {
         val symbolBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
           color = statusColor
           style = Paint.Style.STROKE
-          strokeWidth = 5f * scale
+          strokeWidth = 6f * scale
         }
         canvas.drawRoundRect(symbolBox, 19f * scale, 19f * scale, symbolFill)
         canvas.drawRoundRect(symbolBox, 19f * scale, 19f * scale, symbolBorder)
         ink.color = statusColor
-        ink.textSize = if (symbol.length > 2) 27f * scale else 36f * scale
+        ink.textSize = if (symbol.length > 2) 34f * scale else 48f * scale
         val symbolText = symbol.take(3)
         val symbolWidth = ink.measureText(symbolText)
-        canvas.drawText(symbolText, symbolBox.centerX() - symbolWidth / 2f, top + 63f * scale, ink)
+        canvas.drawText(symbolText, symbolBox.centerX() - symbolWidth / 2f, top + 82f * scale, ink)
         ink.color = Color.parseColor(darkText)
-        contentX += 94f * scale
+        contentX += 120f * scale
       }
 
-      val maxTextWidth = right - contentX - 34f * scale
+      val maxTextWidth = right - contentX - 42f * scale
       if (showText) {
-        ink.textSize = 34f * scale
+        ink.textSize = 42f * scale
         val visibleTitle = fitText(ink, text, maxTextWidth)
-        canvas.drawText(visibleTitle, contentX, top + 52f * scale, ink)
+        canvas.drawText(visibleTitle, contentX, top + 63f * scale, ink)
       }
 
-      muted.textSize = 20f * scale
-      val metaText = fitText(muted, meta, right - contentX - 28f * scale)
-      canvas.drawText(metaText, contentX, top + 89f * scale, muted)
+      muted.textSize = 24f * scale
+      val metaText = fitText(muted, meta, right - contentX - 36f * scale)
+      canvas.drawText(metaText, contentX, top + 112f * scale, muted)
     }
 
     if (items.isEmpty()) {

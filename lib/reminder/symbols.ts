@@ -8,6 +8,8 @@ export interface ReminderSymbol {
   hint: string;
 }
 
+export const DEFAULT_REMINDER_SYMBOL_ID = "alarm";
+
 export const REMINDER_SYMBOLS: ReminderSymbol[] = [
   { id: "date", label: "💞", type: "emoji", category: "社交", hint: "约会" },
   { id: "banquet", label: "🍽️", type: "emoji", category: "社交", hint: "赴宴" },
