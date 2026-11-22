@@ -73,3 +73,14 @@
 - [x] 首页快速输入箭头直接提交不进入编辑页；无指定符号时使用“其他”分类中的闹钟符号。
 - [x] Android 自定义背景采用 centerCrop；原生壁纸按设备显示尺寸生成并对 URI、Bitmap、WallpaperManager 异常提供明确失败反馈；失效自定义 URI 会降级到内置背景；Pixel Fold / Android 17 真机尚未测试。
 - [x] `pnpm check`、`pnpm test`、`pnpm lint`、`git diff --check`、Expo Web export 通过；Preview/Android development build/Pixel Fold 真机分别记录为 `NOT_TESTED` 或待真机验收。
+
+## CHANGE-016：v0.14 Android 排版、应用通知入口与 KeepInView 图标
+**状态：代码实施完成；规格 `SPEC-lockscreen-reminder-wallpaper v0.14` 已确认；源码/Web 检查 PASS；APK/真机 NOT_TESTED**
+- [x] Android TOP 档位调整为约 26% 高度，目标相对旧版向下约 96px。
+- [x] Android 原生主文字调整为 46f；符号框约 112f；符号字号约 56f；卡片高度 176f；行距 194f；内容右移 36f。
+- [x] 系统通知按钮改名为“一键进入：应用通知”，优先打开所有 App 的应用通知列表，失败回退通知总页；不进入本 App 通知详情。
+- [x] 使用 KeepInView 1024px 主图标，并归档用户提供的 Android 多密度、Google Play 和 iOS 图标资源。
+- [x] 移除旧 adaptiveIcon 配置，避免旧图标图层覆盖新图标。
+- [x] `pnpm check`、`pnpm test`（64 passed、1 skipped）、`pnpm lint`、`git diff --check`、Expo Web export。
+- [x] Expo public config 解析和 Android prebuild 通过；生成工程后已清理临时 `android/` 目录。
+- [ ] Android APK 构建、Pixel Fold/Android 17 的应用通知入口和锁屏排版真机验证；Sandbox 若缺少 SDK/adb 则保留真实阻塞记录。

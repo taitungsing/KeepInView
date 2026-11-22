@@ -157,10 +157,10 @@ class LockRemindAndroidModule : Module() {
     }.thenBy { it.third ?: Long.MAX_VALUE }.thenBy { it.first })
     val showText = displayMode == "TEXT" || displayMode == "TEXT_SYMBOL"
     val showSymbol = displayMode == "SYMBOL" || displayMode == "TEXT_SYMBOL"
-    val cardHeight = 158f * scale
-    val rowHeight = 176f * scale
+    val cardHeight = 176f * scale
+    val rowHeight = 194f * scale
     val firstTop = when (lockScreenPosition) {
-      "TOP" -> height * 0.23f
+      "TOP" -> height * 0.26f
       "BOTTOM" -> height * 0.54f
       else -> height * 0.36f
     }
@@ -186,9 +186,9 @@ class LockRemindAndroidModule : Module() {
       val right = width - left
       canvas.drawRoundRect(RectF(left, top, right, top + cardHeight), 28f * scale, 28f * scale, card)
 
-      var contentX = 58f * scale
+      var contentX = 94f * scale
       if (showSymbol) {
-        val symbolBox = RectF(contentX, top + 15f * scale, contentX + 98f * scale, top + 113f * scale)
+        val symbolBox = RectF(contentX, top + 15f * scale, contentX + 112f * scale, top + 127f * scale)
         val symbolFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
           color = Color.argb(34, Color.red(statusColor), Color.green(statusColor), Color.blue(statusColor))
           style = Paint.Style.FILL
@@ -201,22 +201,22 @@ class LockRemindAndroidModule : Module() {
         canvas.drawRoundRect(symbolBox, 19f * scale, 19f * scale, symbolFill)
         canvas.drawRoundRect(symbolBox, 19f * scale, 19f * scale, symbolBorder)
         ink.color = statusColor
-        ink.textSize = if (symbol.length > 2) 34f * scale else 48f * scale
+        ink.textSize = if (symbol.length > 2) 36f * scale else 56f * scale
         val symbolText = symbol.take(3)
         val symbolWidth = ink.measureText(symbolText)
-        canvas.drawText(symbolText, symbolBox.centerX() - symbolWidth / 2f, top + 82f * scale, ink)
+        canvas.drawText(symbolText, symbolBox.centerX() - symbolWidth / 2f, top + 91f * scale, ink)
         ink.color = Color.parseColor(darkText)
-        contentX += 120f * scale
+        contentX += 134f * scale
       }
 
       val maxTextWidth = right - contentX - 42f * scale
       if (showText) {
-        ink.textSize = 42f * scale
+        ink.textSize = 46f * scale
         val visibleTitle = fitText(ink, text, maxTextWidth)
-        canvas.drawText(visibleTitle, contentX, top + 63f * scale, ink)
+        canvas.drawText(visibleTitle, contentX, top + 69f * scale, ink)
       }
 
-      muted.textSize = 24f * scale
+      muted.textSize = 27f * scale
       val metaText = fitText(muted, meta, right - contentX - 36f * scale)
       canvas.drawText(metaText, contentX, top + 112f * scale, muted)
     }

@@ -206,8 +206,13 @@ function ReminderHome() {
   async function openAndroidNotificationSettings() {
     try {
       if (Platform.OS === "android" && typeof Linking.sendIntent === "function") {
-        await Linking.sendIntent("android.settings.NOTIFICATION_SETTINGS");
-        return;
+        try {
+          await Linking.sendIntent("android.settings.ALL_APPS_NOTIFICATION_SETTINGS");
+          return;
+        } catch {
+          await Linking.sendIntent("android.settings.NOTIFICATION_SETTINGS");
+          return;
+        }
       }
       await Linking.openSettings();
     } catch {
@@ -512,7 +517,7 @@ function ReminderHome() {
           {Platform.OS === "android" ? (
             <Pressable
               onPress={() => setAndroidGuideVisible(true)}
-              accessibilityLabel="打开本机应用通知设置引导"
+              accessibilityLabel="打开应用通知设置引导"
               className="mt-3 flex-row items-center rounded-2xl border border-[#C9D8CB] bg-[#E8F0E8] px-4 py-3"
             >
               <View className="mr-3 h-9 w-9 items-center justify-center rounded-xl bg-[#DDE9E0]">
@@ -668,7 +673,7 @@ function ReminderHome() {
               <Text className="text-[13px] leading-5 text-[#53615A]">在“通知”中打开“锁屏界面上的通知”，再关闭“在锁屏界面上显示通知”。</Text>
             </View>
             <Pressable onPress={() => void openAndroidNotificationSettings()} className="mt-5 rounded-2xl bg-[#DDE9E0] py-3">
-              <Text className="text-center text-[13px] font-bold text-[#17302D]">打开本机应用通知</Text>
+              <Text className="text-center text-[13px] font-bold text-[#17302D]">一键进入：应用通知</Text>
             </Pressable>
             <Pressable onPress={() => setAndroidGuideVisible(false)} className="mt-3 rounded-2xl bg-[#17302D] py-3">
               <Text className="text-center text-[13px] font-bold text-[#FFF9EA]">知道了</Text>
