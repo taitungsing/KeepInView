@@ -118,3 +118,15 @@
 - [x] 新增背景 payload 与午夜解析回归测试；当前测试 69 passed、1 skipped。
 - [x] `pnpm lint`、Expo Web export、Expo public config、`git diff --check`：PASS。
 - [ ] Android APK、APK 体积、不同厂商图片选择器、真机语言切换和锁屏发布：待环境与设备验证；当前标记 `NOT_TESTED`。
+
+
+## CHANGE-020：v0.18 夜间、午夜与凌晨口语时间解析
+**状态：代码实施完成；自动化验收 PASS；Android APK/真机语音输入 NOT_TESTED（Sandbox 无 Android SDK/adb）**
+
+- [x] `今晚/明晚`及任意已识别日期 X 的晚间午夜表达按 X+1 天处理。
+- [x] `深夜/半夜/午夜0点Y`按 X+1 天的 `00Y` 处理。
+- [x] `凌晨0点Y`和`凌晨1–11点Y`保持 X 当天，不额外顺延。
+- [x] 保留“半”、明确分钟和“个字”的分钟结果。
+- [x] 修复“3天后的”等相对日期表达在事项文字中残留“的”。
+- [x] `pnpm check`、`pnpm test`（73 passed、1 skipped）、`pnpm lint`、`git diff --check`：PASS。
+- [ ] Android APK 构建、真机语音输入和不同设备自然语言回归：待具备 Android SDK/adb 与测试设备后验证。
