@@ -12,6 +12,7 @@ import { syncAndroidWallpaperRefreshes } from "@/lib/reminder/android-wallpaper"
 import { rebuildReminderNotifications } from "@/lib/reminder/notifications";
 import { DEFAULT_REMINDER_SYMBOL_ID, getReminderSymbol } from "@/lib/reminder/symbols";
 import type { DisplaySettings, LockScreenPosition, SymbolType, TodoItem } from "@/lib/reminder/types";
+import { translate } from "@/lib/i18n";
 
 const ITEMS_KEY = "lockremind.todo-items.v2";
 const SETTINGS_KEY = "lockremind.display-settings.v1";
@@ -110,15 +111,15 @@ export function useReminderStore() {
   const syncNotifications = useCallback(async (nextItems: TodoItem[], nextSettings: DisplaySettings) => {
     const result = await rebuildReminderNotifications(nextItems, nextSettings);
     if (result.status === "DENIED") {
-      setNotificationNotice("提醒已保存，但系统通知权限未开启；请在系统设置中允许通知。");
+      setNotificationNotice(translate("notificationPermissionDenied"));
     } else if (result.status === "FAILED") {
-      setNotificationNotice("提醒已保存，但本机通知暂时无法排程；可以稍后重试。");
+      setNotificationNotice(translate("notificationScheduleFailed"));
     } else if (result.status === "SYNCED" || result.status === "DISABLED") {
       setNotificationNotice(null);
     }
     const wallpaperRefresh = await syncAndroidWallpaperRefreshes(nextItems, nextSettings);
     if (wallpaperRefresh.status === "FAILED") {
-      setNotificationNotice("提醒已保存，但后台锁屏颜色自动刷新暂时不可用；打开 App 或手动发布仍会更新。");
+      setNotificationNotice(translate("wallpaperRefreshFailed"));
     }
   }, []);
 
@@ -139,7 +140,7 @@ export function useReminderStore() {
       setSettings({ ...DEFAULT_DISPLAY_SETTINGS, ...nextSettings });
       void syncAndroidWallpaperRefreshes(migratedItems, nextSettings);
     } catch {
-      setError("本机提醒数据暂时无法读取");
+      setError(translate("localDataUnavailable"));
     } finally {
       setHydrated(true);
     }

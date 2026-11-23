@@ -1,4 +1,5 @@
 import { ImageBackground, Pressable, Text, View } from "react-native";
+import { useI18n } from "@/lib/i18n";
 import { getBackgroundForSettings } from "@/lib/reminder/backgrounds";
 import { CUSTOM_SAFE_AREA_HEIGHT, getBackgroundPresentation } from "@/lib/reminder/background-presentation";
 import { formatReminderMeta, getColorStage, getDisplayProjection, stageColors } from "@/lib/reminder/rules";
@@ -19,6 +20,7 @@ function symbolFor(item: TodoItem): string {
 }
 
 export function ReminderPreview({ items, settings, now = new Date(), expanded = false, onPublish, publishBusy = false }: ReminderPreviewProps) {
+  const { t } = useI18n();
   const background = getBackgroundForSettings(settings);
   const presentation = getBackgroundPresentation(background.id);
   const projection = getDisplayProjection(settings.displayMode);
@@ -38,7 +40,7 @@ export function ReminderPreview({ items, settings, now = new Date(), expanded = 
       }}
     >
       <ImageBackground
-        key={`${background.id}-${typeof background.source === "number" ? background.source : background.source.uri}`}
+        key={`${background.id}-${typeof background.source === "number" ? background.source : background.source?.uri ?? background.fallbackColor}`}
         source={background.source}
         resizeMode="cover"
         imageStyle={{ opacity: 0.92 }}
@@ -47,14 +49,14 @@ export function ReminderPreview({ items, settings, now = new Date(), expanded = 
         <View className="p-5" style={{ backgroundColor: `rgba(255,255,255,${presentation.contentOverlayOpacity})` }}>
           <View className="mb-4 flex-row items-start justify-between">
             <Text className="pt-1 text-[11px] font-semibold uppercase tracking-[2px]" style={{ color: background.inkColor }}>
-              LOCK SCREEN / PREVIEW
+              {t("lockScreenPreview")}
             </Text>
             <View className="items-end">
               {onPublish && !expanded ? (
                 <Pressable
                   onPress={onPublish}
                   disabled={publishBusy}
-                  accessibilityLabel="发布到壁纸"
+                  accessibilityLabel={t("publish")}
                   style={({ pressed }) => ({
                     opacity: publishBusy ? 0.55 : pressed ? 0.75 : 1,
                     borderRadius: 999,
@@ -64,11 +66,11 @@ export function ReminderPreview({ items, settings, now = new Date(), expanded = 
                     transform: [{ translateY: -2 }],
                   })}
                 >
-                  <Text className="text-[13px] font-bold text-[#FFF9EA]">{publishBusy ? "发布中…" : "发布到壁纸"}</Text>
+                  <Text className="text-[13px] font-bold text-[#FFF9EA]">{publishBusy ? t("publishing") : t("publish")}</Text>
                 </Pressable>
               ) : null}
               <Text className="mt-1 text-[10px] font-semibold" style={{ color: background.inkColor }}>
-                {items.length ? `${items.length} 件` : "暂无"}
+                {items.length ? t("allSyncedItems", { count: items.length }) : t("noActiveReminders")}
               </Text>
             </View>
           </View>
@@ -107,13 +109,13 @@ export function ReminderPreview({ items, settings, now = new Date(), expanded = 
               })}
               {!expanded && items.length > 3 ? (
                 <Text className="pt-1 text-[11px] font-semibold" style={{ color: background.inkColor, opacity: 0.72 }}>
-                  还有 {items.length - 3} 件，点击查看全部
+                  {t("moreItems", { count: items.length - 3 })}
                 </Text>
               ) : null}
             </View>
           ) : (
             <Text className="text-[18px] font-bold" style={{ color: background.inkColor }}>
-              暂无同步到锁屏的事项
+              {t("noReminderHint")}
             </Text>
           )}
         </View>

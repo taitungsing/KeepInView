@@ -95,3 +95,14 @@
 - [x] 启动图标和 App 图标切换到外围透明的新 KeepInView Logo；恢复 `pnpm android/ios` 原生运行和 `pnpm preview` Expo 预览双入口。
 - [x] `pnpm check`、`pnpm test`（65 passed、1 skipped）、`pnpm lint`、`git diff --check`、Expo Web export、Expo Android prebuild 通过。
 - [ ] APK 构建、Pixel Fold Android 17 内屏/外屏、其他宽高比设备、真实 Intent 落点和锁屏实际视觉效果；当前 Sandbox 无 Android SDK/adb。
+
+## CHANGE-018：v0.16 纯色背景、全局多语言与 Android Release 瘦身
+**状态：实施完成；源码与自动检查 PASS；Android APK/真机 NOT_TESTED（Sandbox 无 Android SDK/adb）**
+
+- [x] 四张默认背景更新为雾蓝 `#9DB0BE`、烟粉 `#D4B0B5`、豆绿 `#9CAF88`、冷咖 `#B5A89C`，JS 预览和 Android 原生绘制均使用纯色，默认背景不再绘制旧抽象线条。
+- [x] 首页品牌更新为 `KEEP IN VIEW`；有提醒时显示“眼前X件事”；背景区域改为“背景图片”和“X张背景图片”。
+- [x] Android 通知设置卡片标题、两段编号说明及段后快捷按钮保留并接入多语言资源。
+- [x] App 自有文字接入简体中文、繁体中文、英文，其他语言回退英文；用户提醒内容保持原文。
+- [x] Release 保留 `armeabi-v7a + arm64-v8a`，增加代码压缩和资源压缩配置；未切换 AAB。
+- [x] `pnpm check`、`pnpm test`（65 passed、1 skipped）、`pnpm lint`、`git diff --check`、Expo Web export、Expo public config：PASS。
+- [ ] Android APK 构建、APK 体积实测、Android 真机语言切换、通知弹窗视觉和锁屏纯色效果：`NOT_TESTED`，当前环境缺少 Android SDK/adb。

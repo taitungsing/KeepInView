@@ -126,7 +126,6 @@ class LockRemindAndroidModule : Module() {
     val backgroundUri = payload["backgroundUri"] as? String
     if (!drawCustomBackground(canvas, context, backgroundUri, width, height)) {
       canvas.drawColor(backgroundColor(backgroundId))
-      drawAbstractLines(canvas, backgroundId, width, height)
     }
 
     val compactScale = (width.toFloat() / 1080f).coerceIn(0.58f, 1.55f)
@@ -326,10 +325,11 @@ class LockRemindAndroidModule : Module() {
   }
 
   private fun backgroundColor(id: String): Int = when (id) {
-    "night-orbit" -> Color.rgb(32, 52, 50)
-    "paper-garden" -> Color.rgb(237, 225, 207)
-    "paper-contours" -> Color.rgb(231, 239, 232)
-    else -> Color.rgb(232, 228, 217)
+    "mist-lines" -> Color.rgb(157, 176, 190)
+    "night-orbit" -> Color.rgb(212, 176, 181)
+    "paper-garden" -> Color.rgb(156, 175, 136)
+    "paper-contours" -> Color.rgb(181, 168, 156)
+    else -> Color.rgb(157, 176, 190)
   }
 
   private fun drawCustomBackground(canvas: Canvas, context: Context, uri: String?, width: Int, height: Int): Boolean {
@@ -381,21 +381,5 @@ class LockRemindAndroidModule : Module() {
     return sample
   }
 
-  private fun drawAbstractLines(canvas: Canvas, id: String, width: Int, height: Int) {
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-      style = Paint.Style.STROKE
-      strokeWidth = 5f
-      color = Color.argb(50, 23, 48, 45)
-    }
-    val path = android.graphics.Path()
-    if (id == "night-orbit") {
-      canvas.drawCircle(width - 130f, 210f, 84f, paint)
-      canvas.drawCircle(width - 130f, 210f, 140f, paint)
-    } else {
-      path.moveTo(40f, height - 360f)
-      path.cubicTo(260f, height - 620f, 480f, height - 140f, width + 40f, height - 470f)
-      canvas.drawPath(path, paint)
-    }
-  }
 }
 }

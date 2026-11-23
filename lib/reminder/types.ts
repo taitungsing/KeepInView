@@ -37,7 +37,7 @@ export interface DisplaySettings {
 export interface ReminderBackground {
   id: string;
   name: string;
-  source: number | { uri: string };
+  source?: number | { uri: string };
   fallbackColor: string;
   inkColor: string;
   accentColor: string;

@@ -2,6 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { Pressable, Text, View } from "react-native";
 import { formatReminderMeta, stageColors } from "@/lib/reminder/rules";
 import { getReminderSymbol } from "@/lib/reminder/symbols";
+import { useI18n } from "@/lib/i18n";
 import type { ColorStage, TodoItem } from "@/lib/reminder/types";
 
 interface ReminderCardProps {
@@ -13,6 +14,7 @@ interface ReminderCardProps {
 }
 
 export function ReminderCard({ item, stage, onToggleSync, onDelete, onPress }: ReminderCardProps) {
+  const { t } = useI18n();
   const color = stageColors[stage];
   const showOnLockScreen = item.showOnLockScreen !== false;
   const symbol = item.symbolType === "textBadge" ? item.symbolValue : getReminderSymbol(item.symbolValue, item.symbolType).label;
@@ -56,7 +58,7 @@ export function ReminderCard({ item, stage, onToggleSync, onDelete, onPress }: R
           <View className="flex-row items-center gap-3">
             <Pressable
               accessibilityRole="switch"
-              accessibilityLabel={showOnLockScreen ? "已同步到锁屏，点击关闭" : "未同步到锁屏，点击开启"}
+              accessibilityLabel={showOnLockScreen ? t("syncedLockScreen") : t("unsyncedLockScreen")}
               accessibilityState={{ checked: showOnLockScreen }}
               onPress={onToggleSync}
               hitSlop={8}
@@ -75,7 +77,7 @@ export function ReminderCard({ item, stage, onToggleSync, onDelete, onPress }: R
               <Ionicons name={showOnLockScreen ? "checkmark" : "remove"} size={17} color={showOnLockScreen ? color.solid : "#8D9591"} />
             </Pressable>
             <Pressable
-              accessibilityLabel="删除这条提醒"
+              accessibilityLabel={t("deleteThisReminder")}
               onPress={onDelete}
               hitSlop={8}
               style={({ pressed }) => ({

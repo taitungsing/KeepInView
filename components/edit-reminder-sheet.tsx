@@ -27,6 +27,7 @@ import {
 } from "@/lib/reminder/rules";
 import { parseSpeechTranscript } from "@/lib/reminder/speech-parser";
 import { DEFAULT_REMINDER_SYMBOL_ID, REMINDER_SYMBOLS, SYMBOL_CATEGORIES } from "@/lib/reminder/symbols";
+import { useI18n } from "@/lib/i18n";
 import type { SymbolType, TodoItem } from "@/lib/reminder/types";
 
 function initialDate(item: TodoItem | null): string {
@@ -56,6 +57,7 @@ export function EditReminderSheet({
   onSave,
   onDelete,
 }: EditReminderSheetProps) {
+  const { t, language } = useI18n();
   const [text, setText] = useState(item?.text ?? defaultText);
   const [occurDate, setOccurDate] = useState(initialDate(item));
   const [occurTime, setOccurTime] = useState(initialTime(item));
@@ -141,7 +143,7 @@ export function EditReminderSheet({
 
   async function handleSave() {
     if (!text.trim()) {
-      setError("先写下这件事，再保存");
+      setError(t("saveReminderFirst"));
       return;
     }
     const normalizedTime = occurTime.trim() ? parseTimeInput(occurTime) : null;
@@ -149,26 +151,26 @@ export function EditReminderSheet({
       ? parseDateInput(occurDate)
       : parseDateInput(normalizedTime ? getDefaultDateForTime(normalizedTime) : getDateInputPlaceholder());
     if (occurDate.trim() && !normalizedDate) {
-      setError("日期请输入 4 位 MMDD，例如 1117；也可输入 8 位 YYYYMMDD");
+      setError(t("formatDate"));
       return;
     }
     if (occurTime.trim() && !normalizedTime) {
-      setError("时刻请输入 4 位 HHmm，例如 0930");
+      setError(t("formatTime"));
       return;
     }
     if (repeatDaily && !normalizedTime) {
-      setError("每日提醒需要先填写具体时刻");
+      setError(t("dateTimeHint"));
       return;
     }
     const customLooksLikeBadge = /^[\u3400-\u9fff]{1,2}$/.test(customSymbolInput.trim());
     if (customSymbolInput.trim() && !customLooksLikeBadge) {
-      setError("自定义徽标请输入 1–2 个汉字；Emoji 请从上方代表符号分类选择");
+      setError(t("badgeRule"));
       return;
     }
     const effectiveSymbolType = customSymbolInput.trim() ? "textBadge" : symbolType;
     const effectiveSymbolValue = customSymbolInput.trim() || symbolValue;
     if (effectiveSymbolType === "textBadge" && !isValidBadge(effectiveSymbolValue)) {
-      setError("文字徽标请输入 1–2 个汉字");
+      setError(t("badgePlaceholder"));
       return;
     }
     const saved = await onSave({
@@ -182,7 +184,7 @@ export function EditReminderSheet({
       repeatDaily,
     });
     if (!saved) {
-      setError("请检查文字、日期、时刻和每日开关");
+      setError(t("saveCheck"));
       return;
     }
     closeSheet();
@@ -190,7 +192,7 @@ export function EditReminderSheet({
 
   function toggleRepeatDaily() {
     if (!repeatDaily && !parseTimeInput(occurTime)) {
-      setError("每日提醒需要先填写具体时刻");
+      setError(t("dateTimeHint"));
       return;
     }
     setError(null);
@@ -215,10 +217,10 @@ export function EditReminderSheet({
                 {item ? "EDIT REMINDER" : "NEW REMINDER"}
               </Text>
               <Text className="mt-1 text-[22px] font-bold text-[#17302D]">
-                {item ? "调整这件事" : "留下一件要记得的事"}
+                {item ? t("adjustReminder") : t("newReminder")}
               </Text>
             </View>
-            <Pressable onPress={closeSheet} hitSlop={12} accessibilityLabel="关闭编辑">
+            <Pressable onPress={closeSheet} hitSlop={12} accessibilityLabel={t("closeEditor")}>
               <Text className="text-2xl text-[#6F7C75]">×</Text>
             </Pressable>
           </View>
@@ -233,7 +235,7 @@ export function EditReminderSheet({
                 autoFocus={!item}
                 value={text}
                 onChangeText={handleTextChange}
-                placeholder="例如：明天 0930 培训"
+                placeholder={language === "en" ? "Example: tomorrow 0930 training" : "例如：明天 0930 培训"}
                 placeholderTextColor="#A5AAA3"
                 maxLength={12}
                 returnKeyType="done"
@@ -241,7 +243,7 @@ export function EditReminderSheet({
               />
               <Pressable
                 onPress={() => (speech.isListening ? speech.stop() : void speech.start())}
-                accessibilityLabel={speech.isListening ? "停止语音输入" : "开始语音输入"}
+                accessibilityLabel={speech.isListening ? t("voiceStop") : t("voiceStart")}
                 style={({ pressed }) => ({
                   opacity: pressed ? 0.72 : 1,
                   height: 48,
@@ -256,15 +258,15 @@ export function EditReminderSheet({
               </Pressable>
             </View>
             <Text className="mt-2 text-[11px] text-[#89938C]">
-              {speech.isListening ? "正在听，请说出日期、时刻和事项…" : "日期和时刻会按编辑区最新文字智能识别并自动填入"}
+              {speech.isListening ? t("listening") : t("speechHint")}
             </Text>
             {speech.error ? <Text className="mt-2 text-[12px] text-[#C96857]">{speech.error}</Text> : null}
 
             <View className="mt-5 flex-row gap-2">
               <View className="flex-1">
                   <View className="mb-2 flex-row items-center gap-2">
-                    <Text className="text-[12px] font-semibold text-[#6F7C75]">发生日期</Text>
-                    <Text className="text-[10px] font-semibold text-[#A5AAA3]">格式：MMDD</Text>
+                    <Text className="text-[12px] font-semibold text-[#6F7C75]">{t("occurDate")}</Text>
+                    <Text className="text-[10px] font-semibold text-[#A5AAA3]">{t("formatDate")}</Text>
                 </View>
                 <TextInput
                   value={occurDate}
@@ -277,8 +279,8 @@ export function EditReminderSheet({
               </View>
               <View className="flex-1">
                   <View className="mb-2 flex-row items-center gap-2">
-                    <Text className="text-[12px] font-semibold text-[#6F7C75]">发生时刻</Text>
-                    <Text className="text-[10px] font-semibold text-[#A5AAA3]">格式：hhmm</Text>
+                    <Text className="text-[12px] font-semibold text-[#6F7C75]">{t("occurTime")}</Text>
+                    <Text className="text-[10px] font-semibold text-[#A5AAA3]">{t("formatTime")}</Text>
                 </View>
                 <TextInput
                   value={occurTime}
@@ -290,7 +292,7 @@ export function EditReminderSheet({
                 />
               </View>
             </View>
-            <Text className="mt-2 text-[11px] text-[#89938C]">只有日期或只有时刻时，不会形成完整的定时提醒；留空表示不设时间。</Text>
+            <Text className="mt-2 text-[11px] text-[#89938C]">{t("dateTimeHint")}</Text>
 
             <View className="mt-4 flex-row gap-2">
               <Pressable
@@ -299,7 +301,7 @@ export function EditReminderSheet({
                 accessibilityState={{ checked: repeatDaily }}
                 className={`flex-1 rounded-2xl border px-2 py-3 ${repeatDaily ? "border-[#6FA77A] bg-[#E5F0E5]" : "border-[#E2DED2] bg-[#F6F2E9]"}`}
               >
-                <Text className="text-center text-[12px] font-bold text-[#17302D]">每日重复</Text>
+                <Text className="text-center text-[12px] font-bold text-[#17302D]">{t("daily")}</Text>
               </Pressable>
               <Pressable
                 onPress={() => setIsImportant((value) => !value)}
@@ -307,7 +309,7 @@ export function EditReminderSheet({
                 accessibilityState={{ checked: isImportant }}
                 className={`flex-1 rounded-2xl border px-2 py-3 ${isImportant ? "border-[#C79C4A] bg-[#F7EFD9]" : "border-[#E2DED2] bg-[#F6F2E9]"}`}
               >
-                <Text className="text-center text-[12px] font-bold text-[#6D654E]">{isImportant ? "已标重要" : "标记重要"}</Text>
+                <Text className="text-center text-[12px] font-bold text-[#6D654E]">{isImportant ? t("markedImportant") : t("markImportant")}</Text>
               </Pressable>
               <Pressable
                 onPress={() => setIsUrgent((value) => !value)}
@@ -315,11 +317,11 @@ export function EditReminderSheet({
                 accessibilityState={{ checked: isUrgent }}
                 className={`flex-1 rounded-2xl border px-2 py-3 ${isUrgent ? "border-[#C96857] bg-[#F8E4DF]" : "border-[#E2DED2] bg-[#F6F2E9]"}`}
               >
-                <Text className="text-center text-[12px] font-bold text-[#81564D]">{isUrgent ? "已标紧急" : "标记紧急"}</Text>
+                <Text className="text-center text-[12px] font-bold text-[#81564D]">{isUrgent ? t("markedUrgent") : t("markUrgent")}</Text>
               </Pressable>
             </View>
 
-            <Text className="mb-2 mt-5 text-[12px] font-semibold text-[#6F7C75]">代表符号</Text>
+            <Text className="mb-2 mt-5 text-[12px] font-semibold text-[#6F7C75]">{t("symbolLabel")}</Text>
             <View className="mb-3 gap-2">
               {SYMBOL_CATEGORIES.map((itemCategory) => (
                 <Pressable
@@ -358,7 +360,7 @@ export function EditReminderSheet({
                         setSymbolValue(symbol.id);
                         setCustomSymbolInput("");
                       }}
-                      accessibilityLabel={`选择${symbol.hint}符号`}
+                      accessibilityLabel={t("selectSymbol", { hint: symbol.hint })}
                       style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1, width: 58, minHeight: 54, alignItems: "center", justifyContent: "center", borderRadius: 16, borderWidth: 1, borderColor: selected ? "#17302D" : "#E2DED2", backgroundColor: selected ? "#DDE9E0" : "#F6F2E9" })}
                     >
                       <Text className="text-2xl">{symbol.label}</Text>
@@ -372,7 +374,7 @@ export function EditReminderSheet({
               <TextInput
                 value={customSymbolInput}
                 onChangeText={(value) => setCustomSymbolInput(value.slice(0, 2))}
-                placeholder="输入 1–2 个汉字作为徽标"
+                placeholder={t("badgePlaceholder")}
                 placeholderTextColor="#A5AAA3"
                 maxLength={2}
                 className="flex-1 rounded-2xl border border-[#E2DED2] bg-[#F6F2E9] px-3 py-3 text-[14px] text-[#17302D]"
@@ -399,11 +401,11 @@ export function EditReminderSheet({
                 paddingVertical: 15,
               })}
             >
-              <Text className="text-center text-[15px] font-bold text-[#FFF9EA]">保存这件事</Text>
+              <Text className="text-center text-[15px] font-bold text-[#FFF9EA]">{t("saveReminder")}</Text>
             </Pressable>
             {item && onDelete ? (
               <Pressable onPress={onDelete} className="mt-3 py-3">
-                <Text className="text-center text-[13px] font-semibold text-[#C96857]">删除这件事</Text>
+                <Text className="text-center text-[13px] font-semibold text-[#C96857]">{t("deleteThisReminder")}</Text>
               </Pressable>
             ) : null}
           </ScrollView>
