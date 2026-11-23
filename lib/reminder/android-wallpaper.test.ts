@@ -49,6 +49,24 @@ describe("Android lock-screen projection", () => {
     expect(payload.lockScreenPosition).toBe("BOTTOM");
   });
 
+  it("does not pass a retained custom URI when a preset background is selected", () => {
+    const payload = createAndroidWallpaperPayload([item()], {
+      ...settings("TEXT_SYMBOL"),
+      backgroundId: "mist-lines",
+      customBackgroundUri: "file:///data/custom-old.jpg",
+    });
+    expect(payload.backgroundUri).toBeNull();
+  });
+
+  it("passes a custom URI only when the custom background is selected", () => {
+    const payload = createAndroidWallpaperPayload([item()], {
+      ...settings("TEXT_SYMBOL"),
+      backgroundId: "custom-upload",
+      customBackgroundUri: "file:///data/custom-current.jpg",
+    });
+    expect(payload.backgroundUri).toBe("file:///data/custom-current.jpg");
+  });
+
   it("keeps hidden fields out of the symbol-only widget projection", () => {
     const text = buildAndroidWidgetText([item()], settings("SYMBOL"));
     expect(text).toContain("▣");

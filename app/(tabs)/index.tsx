@@ -118,20 +118,25 @@ function ReminderHome() {
   async function chooseCustomBackground() {
     setBackgroundBusy(true);
     try {
-      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync(false);
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permission.granted) {
         setFeedback(t("permissionPhoto"));
         return;
       }
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ["images"],
-        allowsEditing: true,
-        aspect: [9, 19.5],
+        allowsEditing: false,
+        allowsMultipleSelection: false,
         quality: 0.88,
       });
       if (result.canceled || !result.assets[0]?.uri) return;
+      const asset = result.assets[0];
+      if (asset.mimeType && !asset.mimeType.startsWith("image/")) {
+        setFeedback(t("imageUnavailable"));
+        return;
+      }
       const previousUri = store.settings.customBackgroundUri;
-      const persisted = await persistCustomBackground(result.assets[0].uri);
+      const persisted = await persistCustomBackground(asset.uri);
       await store.updateSettings({ backgroundId: CUSTOM_BACKGROUND_ID, customBackgroundUri: persisted.uri });
       if (previousUri && previousUri !== persisted.uri) removeCustomBackground(previousUri);
       setFeedback(t("customBackgroundSaved"));
@@ -296,7 +301,9 @@ function ReminderHome() {
             </Pressable>
             <View className="mt-3 flex-row items-center justify-between">
               <Text className="text-[12px] font-semibold text-[#6F7C75]">{t("lockScreenPreview")} · {selectedBackground.id === CUSTOM_BACKGROUND_ID ? t("myImage") : selectedBackground.name}</Text>
-              <Text className="text-[11px] font-medium text-[#8B958F]">{t(LOCK_SCREEN_POSITIONS.find((option) => option.id === store.settings.lockScreenPosition)?.labelKey ?? "center")}</Text>
+              <Text className="text-[11px] font-medium text-[#8B958F]">
+                {t(LOCK_SCREEN_POSITIONS.find((option) => option.id === store.settings.lockScreenPosition)?.labelKey ?? "center")} · {t(MODES.find((option) => option.id === store.settings.displayMode)?.shortKey ?? "all")}
+              </Text>
             </View>
             <Text className="mt-1 text-[10px] leading-4 text-[#8B958F]">{t("sortHint")}</Text>
           </View>
@@ -665,7 +672,7 @@ function ReminderHome() {
               <Text className="text-[13px] leading-5 text-[#53615A]">2. {t("stepNotifications")}</Text>
               <Text className="text-[13px] leading-5 text-[#53615A]">3. {t("stepLockScreen")}</Text>
               <Text className="text-[13px] leading-5 text-[#53615A]">4. {t("stepDisableLockScreen")}</Text>
-              <Pressable onPress={() => void openAndroidNotificationSettings("lockScreen")} className="mt-2 rounded-2xl border border-[#BFD0C2] bg-[#F3F7F1] py-3">
+              <Pressable onPress={() => void openAndroidNotificationSettings("lockScreen")} className="mt-2 rounded-2xl bg-[#DDE9E0] py-3">
                 <Text className="text-center text-[13px] font-bold text-[#17302D]">{t("openLockScreenNotifications")}</Text>
               </Pressable>
             </View>

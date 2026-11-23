@@ -31,6 +31,24 @@ describe("parseSpeechTranscript", () => {
     });
   });
 
+  it("rolls tonight at twelve to the next day at midnight", () => {
+    expect(parseSpeechTranscript("今天晚上12点睡觉", now)).toMatchObject({
+      parsedDate: "2026-11-21",
+      parsedTime: "00:00",
+      parsedText: "睡觉",
+      parseWarnings: [],
+    });
+  });
+
+  it("keeps noon at twelve on the same day", () => {
+    expect(parseSpeechTranscript("今天中午12点吃饭", now)).toMatchObject({
+      parsedDate: "2026-11-20",
+      parsedTime: "12:00",
+      parsedText: "吃饭",
+      parseWarnings: [],
+    });
+  });
+
   it("removes the spoken clock suffix without deleting the matter text", () => {
     expect(parseSpeechTranscript("明天早上7点钟起床", now)).toMatchObject({
       parsedDate: "2026-11-21",

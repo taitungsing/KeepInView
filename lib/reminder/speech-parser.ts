@@ -6,7 +6,7 @@ const SLASH_DATE_PATTERN = /(?:(\d{4})[-/.])?(\d{1,2})[-/.](\d{1,2})/g;
 const RELATIVE_DATE_PATTERN = /(今天|明天|后天|大后天)/g;
 const OFFSET_DATE_PATTERN = /(?:(?:再过|过)\s*)?([0-9零〇一二两三四五六七八九十百]+)\s*天(?:之后|以后|后)?/g;
 const WEEKDAY_PATTERN = /(下下个星期|下下个礼拜|下下周|下个星期|下个礼拜|下周|这个星期|这个礼拜|本星期|本周|这星期|这周|写个星期)\s*([一二三四五六日天1-7])/g;
-const TIME_PATTERN = /(凌晨|早上|上午|中午|下午|晚上|傍晚|午夜|半夜|后半夜)?\s*([0-9零〇一二两三四五六七八九十百]{1,4})\s*(?:点|时)\s*钟?\s*(?:(半)|(整)|([0-9零〇一二两三四五六七八九十百]{1,3})\s*分|([0-9零〇一二两三四五六七八九十百]{1,2})\s*个字)?/g;
+const TIME_PATTERN = /(凌晨|早上|上午|中午|下午|晚上|夜里|傍晚|午夜|半夜|后半夜)?\s*([0-9零〇一二两三四五六七八九十百]{1,4})\s*(?:点|时)\s*钟?\s*(?:(半)|(整)|([0-9零〇一二两三四五六七八九十百]{1,3})\s*分|([0-9零〇一二两三四五六七八九十百]{1,2})\s*个字)?/g;
 const COLON_TIME_PATTERN = /\b(\d{1,2})[:：](\d{2})\b/g;
 
 const CHINESE_DIGITS: Record<string, number> = {
@@ -86,7 +86,7 @@ function normalizeTime(
   const parsedMinute = minuteText ? parseChineseNumber(minuteText) : wordText ? (parseChineseNumber(wordText) ?? -1) * 5 : 0;
   let minute = halfText ? 30 : exactText ? 0 : parsedMinute;
   if (minute === null || minute === -1 || minute > 59) return null;
-  if (["下午", "晚上", "傍晚"].includes(period ?? "") && hour < 12) hour += 12;
+  if (["下午", "晚上", "夜里", "傍晚"].includes(period ?? "") && hour < 12) hour += 12;
   if (period === "中午" && hour < 11) hour += 12;
   if (["凌晨", "午夜", "半夜", "后半夜"].includes(period ?? "") && hour === 12) hour = 0;
   if (hour > 23 || minute < 0) return null;
@@ -147,6 +147,7 @@ export function parseSpeechTranscript(
   const normalizedTranscript = normalizeChineseVariants(rawTranscript);
   let parsedDate: string | null = null;
   let parsedTime: string | null = null;
+  let midnightRollsToNextDay = false;
 
   for (const match of normalizedTranscript.matchAll(DATE_PATTERN)) {
     const normalized = normalizeDate(match[1], match[2], match[3], now);
@@ -175,12 +176,23 @@ export function parseSpeechTranscript(
 
   for (const match of normalizedTranscript.matchAll(TIME_PATTERN)) {
     const normalized = normalizeTime(match[1], match[2], match[3], match[4], match[5], match[6]);
-    if (normalized) parsedTime = normalized;
+    if (normalized) {
+      parsedTime = normalized;
+      if (["晚上", "夜里", "午夜", "半夜", "后半夜"].includes(match[1] ?? "") && parseChineseNumber(match[2]) === 12) {
+        midnightRollsToNextDay = true;
+      }
+    }
   }
 
   for (const match of normalizedTranscript.matchAll(COLON_TIME_PATTERN)) {
     const normalized = parseTimeInput(`${match[1]}:${match[2]}`);
     if (normalized) parsedTime = normalized;
+  }
+
+  if (midnightRollsToNextDay) {
+    const baseDate = parsedDate ? new Date(`${parsedDate}T00:00:00`) : now;
+    parsedDate = dateToLocalString(addDays(baseDate, 1));
+    parsedTime = "00:00";
   }
 
   const warnings: string[] = [];

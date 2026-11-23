@@ -106,3 +106,15 @@
 - [x] Release 保留 `armeabi-v7a + arm64-v8a`，增加代码压缩和资源压缩配置；未切换 AAB。
 - [x] `pnpm check`、`pnpm test`（65 passed、1 skipped）、`pnpm lint`、`git diff --check`、Expo Web export、Expo public config：PASS。
 - [ ] Android APK 构建、APK 体积实测、Android 真机语言切换、通知弹窗视觉和锁屏纯色效果：`NOT_TESTED`，当前环境缺少 Android SDK/adb。
+
+## CHANGE-019：v0.17 背景切换、午夜解析、图片兼容与语言刷新
+**状态：代码实施完成；源码检查 PASS；Android APK/真机 NOT_TESTED（Sandbox 无 Android SDK/adb）**
+- [x] 预设背景选中时忽略保留的自定义 URI；自定义图片仍可再次选回并发布。
+- [x] “今天晚上/夜里/午夜12点”解析为次日 `0000`；“今天中午12点”保持当天 `1200`。
+- [x] 图片选择改用标准媒体库权限请求、单图选择并关闭易导致厂商失败的裁剪流程；校验图片 MIME 类型。
+- [x] 锁屏预览右侧显示“位置 · 显示方式”。
+- [x] “通知设置”改为“锁屏通知设置”，两个快捷按钮统一颜色。
+- [x] 本地化按系统 locale 在启动和回到前台时刷新。
+- [x] 新增背景 payload 与午夜解析回归测试；当前测试 69 passed、1 skipped。
+- [x] `pnpm lint`、Expo Web export、Expo public config、`git diff --check`：PASS。
+- [ ] Android APK、APK 体积、不同厂商图片选择器、真机语言切换和锁屏发布：待环境与设备验证；当前标记 `NOT_TESTED`。

@@ -1,5 +1,6 @@
 import { formatOccurrenceFromNow, formatReminderMeta, getColorStage, getOccurrenceAt, sortLockScreenItems, stageColors, truncateReminderText } from "./rules";
 import { getReminderSymbol } from "./symbols";
+import { CUSTOM_BACKGROUND_ID } from "./types";
 import type { DisplaySettings, TodoItem } from "./types";
 
 interface NativeLockRemindAndroid {
@@ -49,7 +50,7 @@ export function createAndroidWallpaperPayload(items: TodoItem[], settings: Displ
   );
   return {
     backgroundId: settings.backgroundId,
-    backgroundUri: settings.customBackgroundUri,
+    backgroundUri: settings.backgroundId === CUSTOM_BACKGROUND_ID ? settings.customBackgroundUri : null,
     displayMode: settings.displayMode,
     lockScreenPosition: settings.lockScreenPosition,
     items: visibleItems.map((item) => {
