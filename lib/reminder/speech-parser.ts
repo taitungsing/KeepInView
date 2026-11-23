@@ -24,6 +24,21 @@ const CHINESE_DIGITS: Record<string, number> = {
   九: 9,
 };
 
+const TRADITIONAL_VARIANTS: Record<string, string> = {
+  週: "周",
+  點: "点",
+  鐘: "钟",
+  後: "后",
+  個: "个",
+  禮: "礼",
+  這: "这",
+  下週: "下周",
+};
+
+function normalizeChineseVariants(value: string): string {
+  return value.replace(/[週點鐘後個禮這]/g, (character) => TRADITIONAL_VARIANTS[character] ?? character);
+}
+
 function parseChineseNumber(value: string): number | null {
   const trimmed = value.trim();
   if (!trimmed) return null;
@@ -129,40 +144,41 @@ export function parseSpeechTranscript(
   confidence: number | null = null,
 ): SpeechParseDraft {
   const rawTranscript = transcript.trim();
+  const normalizedTranscript = normalizeChineseVariants(rawTranscript);
   let parsedDate: string | null = null;
   let parsedTime: string | null = null;
 
-  for (const match of rawTranscript.matchAll(DATE_PATTERN)) {
+  for (const match of normalizedTranscript.matchAll(DATE_PATTERN)) {
     const normalized = normalizeDate(match[1], match[2], match[3], now);
     if (normalized) parsedDate = normalized;
   }
 
-  for (const match of rawTranscript.matchAll(SLASH_DATE_PATTERN)) {
+  for (const match of normalizedTranscript.matchAll(SLASH_DATE_PATTERN)) {
     const normalized = normalizeDate(match[1], match[2], match[3], now);
     if (normalized) parsedDate = normalized;
   }
 
-  for (const match of rawTranscript.matchAll(RELATIVE_DATE_PATTERN)) {
+  for (const match of normalizedTranscript.matchAll(RELATIVE_DATE_PATTERN)) {
     const offset = match[1] === "今天" ? 0 : match[1] === "明天" ? 1 : match[1] === "后天" ? 2 : 3;
     parsedDate = dateToLocalString(addDays(now, offset));
   }
 
-  for (const match of rawTranscript.matchAll(OFFSET_DATE_PATTERN)) {
+  for (const match of normalizedTranscript.matchAll(OFFSET_DATE_PATTERN)) {
     const offset = parseChineseNumber(match[1]);
     if (offset !== null) parsedDate = dateToLocalString(addDays(now, offset));
   }
 
-  for (const match of rawTranscript.matchAll(WEEKDAY_PATTERN)) {
+  for (const match of normalizedTranscript.matchAll(WEEKDAY_PATTERN)) {
     const normalized = dateForWeekday(match[1], match[2], now);
     if (normalized) parsedDate = normalized;
   }
 
-  for (const match of rawTranscript.matchAll(TIME_PATTERN)) {
+  for (const match of normalizedTranscript.matchAll(TIME_PATTERN)) {
     const normalized = normalizeTime(match[1], match[2], match[3], match[4], match[5], match[6]);
     if (normalized) parsedTime = normalized;
   }
 
-  for (const match of rawTranscript.matchAll(COLON_TIME_PATTERN)) {
+  for (const match of normalizedTranscript.matchAll(COLON_TIME_PATTERN)) {
     const normalized = parseTimeInput(`${match[1]}:${match[2]}`);
     if (normalized) parsedTime = normalized;
   }
@@ -175,7 +191,7 @@ export function parseSpeechTranscript(
   return {
     rawTranscript,
     // 兼容旧调用方的“事项文本”字段；编辑区使用 rawTranscript，避免日期时刻从用户可见文字消失。
-    parsedText: extractMatterText(rawTranscript),
+    parsedText: extractMatterText(normalizedTranscript),
     parsedDate,
     parsedTime,
     parseWarnings: warnings,

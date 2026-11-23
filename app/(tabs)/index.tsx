@@ -57,8 +57,8 @@ function ReminderHome() {
   const [editorAutoStartVoice, setEditorAutoStartVoice] = useState(false);
   const [quickText, setQuickText] = useState("");
   const [feedback, setFeedback] = useState<string | null>(null);
-  const [undoTarget, setUndoTarget] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<TodoItem | null>(null);
+  const [feedbackTitle, setFeedbackTitle] = useState("操作提示");
   const [wallpaperBusy, setWallpaperBusy] = useState(false);
   const [backgroundBusy, setBackgroundBusy] = useState(false);
   const [androidGuideVisible, setAndroidGuideVisible] = useState(false);
@@ -176,47 +176,41 @@ function ReminderHome() {
     return saved;
   }
 
-  async function completeItem(item: TodoItem) {
-    await store.toggleComplete(item.id);
-    setUndoTarget(item.id);
-    setFeedback(item.repeatDaily ? "今天的每日提醒已完成" : "提醒已完成");
-  }
-
-  async function undoComplete() {
-    if (!undoTarget) return;
-    await store.restoreItem(undoTarget);
-    setUndoTarget(null);
-    setFeedback("已撤销完成");
-  }
-
   async function confirmDelete() {
     if (!deleteTarget) return;
     await store.deleteItem(deleteTarget.id);
     setDeleteTarget(null);
-    setFeedback("已从当前提醒中移除");
   }
 
   async function applyAndroidWallpaper() {
     setWallpaperBusy(true);
     const result = await applyAndroidLockScreen(lockScreenItems, store.settings);
     setWallpaperBusy(false);
+    setFeedbackTitle(result.status === "APPLIED" ? "已发布到壁纸" : "发布失败");
     setFeedback(result.message);
   }
 
-  async function openAndroidNotificationSettings() {
+  async function openAndroidNotificationSettings(kind: "apps" | "lockScreen") {
     try {
       if (Platform.OS === "android" && typeof Linking.sendIntent === "function") {
+        const action = kind === "apps" ? "android.settings.ALL_APPS_NOTIFICATION_SETTINGS" : "android.settings.LOCK_SCREEN_SHOW_NOTIFICATIONS";
         try {
-          await Linking.sendIntent("android.settings.ALL_APPS_NOTIFICATION_SETTINGS");
+          await Linking.sendIntent(action);
           return;
         } catch {
-          await Linking.sendIntent("android.settings.NOTIFICATION_SETTINGS");
-          return;
+          try {
+            await Linking.sendIntent("android.settings.NOTIFICATION_SETTINGS");
+            return;
+          } catch {
+            await Linking.openSettings();
+            return;
+          }
         }
       }
       await Linking.openSettings();
     } catch {
-      setFeedback("系统通知设置无法直接打开，请按引导手动进入 设置 → 通知 → 应用通知。");
+      setFeedbackTitle("设置入口提示");
+      setFeedback(kind === "apps" ? "应用通知入口无法直接打开，请按引导进入 设置 → 通知 → 应用通知。" : "锁屏界面通知入口无法直接打开，请按引导进入 设置 → 通知 → 锁屏界面上的通知。");
     }
   }
 
@@ -381,7 +375,7 @@ function ReminderHome() {
                   item={item}
                   stage={getColorStage(item, now)}
                   onToggleSync={() => void store.updateItem(item.id, { showOnLockScreen: !item.showOnLockScreen })}
-                  onComplete={() => void completeItem(item)}
+                  onDelete={() => setDeleteTarget(item)}
                   onPress={() => openEditItem(item)}
                 />
               ))
@@ -619,11 +613,11 @@ function ReminderHome() {
       <Modal visible={Boolean(deleteTarget)} transparent animationType="fade" onRequestClose={() => setDeleteTarget(null)}>
         <View className="flex-1 items-center justify-center bg-black/35 px-7">
           <View className="w-full rounded-[26px] bg-[#FFFCF6] p-5">
-            <Text className="text-[19px] font-bold text-[#17302D]">移除这件提醒？</Text>
+            <Text className="text-[19px] font-bold text-[#17302D]">删除这条提醒？</Text>
             <Text className="mt-2 text-[13px] leading-5 text-[#758078]">删除后不会再出现在当前锁屏预览，也不会触发后续提醒。</Text>
             <View className="mt-5 flex-row gap-3">
               <Pressable onPress={() => setDeleteTarget(null)} className="flex-1 rounded-2xl bg-[#F0EEE6] py-3">
-                <Text className="text-center text-[13px] font-bold text-[#6F7C75]">先不删</Text>
+                <Text className="text-center text-[13px] font-bold text-[#6F7C75]">取消</Text>
               </Pressable>
               <Pressable onPress={() => void confirmDelete()} className="flex-1 rounded-2xl bg-[#C96857] py-3">
                 <Text className="text-center text-[13px] font-bold text-[#FFF9EA]">确认删除</Text>
@@ -636,14 +630,9 @@ function ReminderHome() {
       <Modal visible={Boolean(feedback)} transparent animationType="fade" onRequestClose={() => setFeedback(null)}>
         <Pressable className="flex-1 items-center justify-center bg-black/30 px-7" onPress={() => setFeedback(null)}>
           <View className="w-full rounded-[24px] bg-[#FFFCF6] p-5">
-            <Text className="text-[17px] font-bold text-[#17302D]">提醒</Text>
+            <Text className="text-[17px] font-bold text-[#17302D]">{feedbackTitle}</Text>
             <Text className="mt-2 text-[13px] leading-5 text-[#758078]">{feedback}</Text>
-            {undoTarget ? (
-              <Pressable onPress={() => void undoComplete()} className="mt-5 rounded-2xl bg-[#DDE9E0] py-3">
-                <Text className="text-center text-[13px] font-bold text-[#17302D]">撤销完成</Text>
-              </Pressable>
-            ) : null}
-            <Pressable onPress={() => { setFeedback(null); setUndoTarget(null); }} className="mt-3 rounded-2xl bg-[#17302D] py-3">
+            <Pressable onPress={() => setFeedback(null)} className="mt-5 rounded-2xl bg-[#17302D] py-3">
               <Text className="text-center text-[13px] font-bold text-[#FFF9EA]">知道了</Text>
             </Pressable>
           </View>
@@ -663,17 +652,20 @@ function ReminderHome() {
               </Pressable>
             </View>
             <View className="mt-5 gap-3">
-              <Text className="text-[13px] font-semibold text-[#17302D]">关闭指定 App 的锁屏通知</Text>
+              <Text className="text-[13px] font-semibold text-[#17302D]">如果要关闭指定 App 的锁屏通知</Text>
               <Text className="text-[13px] leading-5 text-[#53615A]">1. 打开系统设置。</Text>
               <Text className="text-[13px] leading-5 text-[#53615A]">2. 进入“通知”。</Text>
               <Text className="text-[13px] leading-5 text-[#53615A]">3. 打开“应用通知”。</Text>
               <Text className="text-[13px] leading-5 text-[#53615A]">4. 选择要调整的 App。</Text>
               <Text className="text-[13px] leading-5 text-[#53615A]">5. 关闭“不希望出现在锁屏的 App 通知”。</Text>
-              <Text className="mt-2 text-[13px] font-semibold text-[#17302D]">如果要全部隐藏锁屏通知</Text>
+              <Text className="mt-2 text-[13px] font-semibold text-[#17302D]">如果要隐藏全部的锁屏通知</Text>
               <Text className="text-[13px] leading-5 text-[#53615A]">在“通知”中打开“锁屏界面上的通知”，再关闭“在锁屏界面上显示通知”。</Text>
             </View>
-            <Pressable onPress={() => void openAndroidNotificationSettings()} className="mt-5 rounded-2xl bg-[#DDE9E0] py-3">
+            <Pressable onPress={() => void openAndroidNotificationSettings("apps")} className="mt-5 rounded-2xl bg-[#DDE9E0] py-3">
               <Text className="text-center text-[13px] font-bold text-[#17302D]">一键进入：应用通知</Text>
+            </Pressable>
+            <Pressable onPress={() => void openAndroidNotificationSettings("lockScreen")} className="mt-3 rounded-2xl border border-[#BFD0C2] bg-[#F3F7F1] py-3">
+              <Text className="text-center text-[13px] font-bold text-[#17302D]">一键进入：锁屏界面上的通知</Text>
             </Pressable>
             <Pressable onPress={() => setAndroidGuideVisible(false)} className="mt-3 rounded-2xl bg-[#17302D] py-3">
               <Text className="text-center text-[13px] font-bold text-[#FFF9EA]">知道了</Text>

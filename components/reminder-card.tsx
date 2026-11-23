@@ -8,11 +8,11 @@ interface ReminderCardProps {
   item: TodoItem;
   stage: ColorStage;
   onToggleSync: () => void;
-  onComplete: () => void;
+  onDelete: () => void;
   onPress: () => void;
 }
 
-export function ReminderCard({ item, stage, onToggleSync, onComplete, onPress }: ReminderCardProps) {
+export function ReminderCard({ item, stage, onToggleSync, onDelete, onPress }: ReminderCardProps) {
   const color = stageColors[stage];
   const showOnLockScreen = item.showOnLockScreen !== false;
   const symbol = item.symbolType === "textBadge" ? item.symbolValue : getReminderSymbol(item.symbolValue, item.symbolType).label;
@@ -75,8 +75,8 @@ export function ReminderCard({ item, stage, onToggleSync, onComplete, onPress }:
               <Ionicons name={showOnLockScreen ? "checkmark" : "remove"} size={17} color={showOnLockScreen ? color.solid : "#8D9591"} />
             </Pressable>
             <Pressable
-              accessibilityLabel="标记完成并移出当前提醒"
-              onPress={onComplete}
+              accessibilityLabel="删除这条提醒"
+              onPress={onDelete}
               hitSlop={8}
               style={({ pressed }) => ({
                 opacity: pressed ? 0.55 : 1,

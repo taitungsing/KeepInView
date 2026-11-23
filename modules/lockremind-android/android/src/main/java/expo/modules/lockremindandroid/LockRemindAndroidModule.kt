@@ -18,6 +18,7 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import kotlin.math.max
+import kotlin.math.min
 
 class LockRemindAndroidModule : Module() {
   override fun definition() = ModuleDefinition {
@@ -128,15 +129,15 @@ class LockRemindAndroidModule : Module() {
       drawAbstractLines(canvas, backgroundId, width, height)
     }
 
-    val scale = width.toFloat() / 1080f
-    val darkText = if (backgroundId == "night-orbit") "#FFF9EA" else "#17302D"
-    val mutedText = if (backgroundId == "night-orbit") "#D6E1D9" else "#6C7770"
+    val compactScale = (width.toFloat() / 1080f).coerceIn(0.58f, 1.55f)
+    val cardText = Color.parseColor("#17302D")
+    val cardMutedText = Color.parseColor("#6C7770")
     val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-      color = Color.parseColor(darkText)
+      color = cardText
       typeface = android.graphics.Typeface.create("sans", android.graphics.Typeface.BOLD)
     }
     val muted = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-      color = Color.parseColor(mutedText)
+      color = cardMutedText
       typeface = android.graphics.Typeface.create("sans", android.graphics.Typeface.NORMAL)
     }
 
@@ -157,22 +158,23 @@ class LockRemindAndroidModule : Module() {
     }.thenBy { it.third ?: Long.MAX_VALUE }.thenBy { it.first })
     val showText = displayMode == "TEXT" || displayMode == "TEXT_SYMBOL"
     val showSymbol = displayMode == "SYMBOL" || displayMode == "TEXT_SYMBOL"
-    val cardHeight = 176f * scale
-    val rowHeight = 194f * scale
+    val cardHeight = (176f * compactScale).coerceIn(132f, 280f)
+    val rowHeight = max(cardHeight + 12f * compactScale, 194f * compactScale)
     val firstTop = when (lockScreenPosition) {
       "TOP" -> height * 0.26f
       "BOTTOM" -> height * 0.54f
       else -> height * 0.36f
     }
+    val horizontalMargin = (width * 0.052f).coerceIn(28f, 120f)
+    val titleColor = titleColor(context, backgroundId, backgroundUri)
 
-    ink.textSize = 30f * scale
-    canvas.drawText("锁屏提醒", 38f * scale, firstTop - 34f * scale, ink)
-    muted.textSize = 20f * scale
-    canvas.drawText("保持清楚，也保持一点隐私", 38f * scale, firstTop - 4f * scale, muted)
+    ink.color = titleColor
+    ink.textSize = (30f * compactScale).coerceIn(24f, 42f)
+    canvas.drawText("眼前${items.take(10).size}件事", horizontalMargin, firstTop - 24f * compactScale, ink)
 
     items.take(10).forEachIndexed { index, sortedItem ->
       val item = sortedItem.second
-      val top = firstTop + 24f * scale + index * rowHeight
+      val top = firstTop + 20f * compactScale + index * rowHeight
       val occurrence = sortedItem.third
       val statusColor = statusColorFor(occurrence, nowMillis, item["statusColor"] as? String)
       val text = (item["text"] as? String ?: "").take(12)
@@ -180,15 +182,18 @@ class LockRemindAndroidModule : Module() {
       val meta = refreshMeta(item["meta"] as? String ?: (item["time"] as? String ?: "未设时间"), occurrence, nowMillis)
 
       val card = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.argb(222, 255, 252, 246)
+        color = Color.argb(232, 255, 252, 246)
       }
-      val left = 38f * scale
-      val right = width - left
-      canvas.drawRoundRect(RectF(left, top, right, top + cardHeight), 28f * scale, 28f * scale, card)
+      val left = horizontalMargin
+      val right = width - horizontalMargin
+      canvas.drawRoundRect(RectF(left, top, right, top + cardHeight), 28f * compactScale, 28f * compactScale, card)
 
-      var contentX = 94f * scale
+      val centerY = top + cardHeight / 2f
+      var contentX = left + 24f * compactScale
       if (showSymbol) {
-        val symbolBox = RectF(contentX, top + 15f * scale, contentX + 112f * scale, top + 127f * scale)
+        val symbolSize = min(112f * compactScale, cardHeight - 22f * compactScale).coerceAtLeast(64f * compactScale)
+        val symbolTop = top + (cardHeight - symbolSize) / 2f
+        val symbolBox = RectF(contentX, symbolTop, contentX + symbolSize, symbolTop + symbolSize)
         val symbolFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
           color = Color.argb(34, Color.red(statusColor), Color.green(statusColor), Color.blue(statusColor))
           style = Paint.Style.FILL
@@ -196,34 +201,35 @@ class LockRemindAndroidModule : Module() {
         val symbolBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
           color = statusColor
           style = Paint.Style.STROKE
-          strokeWidth = 6f * scale
+          strokeWidth = 6f * compactScale
         }
-        canvas.drawRoundRect(symbolBox, 19f * scale, 19f * scale, symbolFill)
-        canvas.drawRoundRect(symbolBox, 19f * scale, 19f * scale, symbolBorder)
+        canvas.drawRoundRect(symbolBox, 19f * compactScale, 19f * compactScale, symbolFill)
+        canvas.drawRoundRect(symbolBox, 19f * compactScale, 19f * compactScale, symbolBorder)
         ink.color = statusColor
-        ink.textSize = if (symbol.length > 2) 36f * scale else 56f * scale
+        ink.textSize = if (symbol.length > 2) 36f * compactScale else 56f * compactScale
         val symbolText = symbol.take(3)
         val symbolWidth = ink.measureText(symbolText)
-        canvas.drawText(symbolText, symbolBox.centerX() - symbolWidth / 2f, top + 91f * scale, ink)
-        ink.color = Color.parseColor(darkText)
-        contentX += 134f * scale
+        canvas.drawText(symbolText, symbolBox.centerX() - symbolWidth / 2f, centerY - (ink.ascent() + ink.descent()) / 2f, ink)
+        ink.color = cardText
+        contentX = symbolBox.right + 20f * compactScale
       }
 
-      val maxTextWidth = right - contentX - 42f * scale
+      val maxTextWidth = right - contentX - 24f * compactScale
       if (showText) {
-        ink.textSize = 46f * scale
+        ink.textSize = (46f * compactScale).coerceIn(28f, 64f)
         val visibleTitle = fitText(ink, text, maxTextWidth)
-        canvas.drawText(visibleTitle, contentX, top + 69f * scale, ink)
+        canvas.drawText(visibleTitle, contentX, centerY - 8f * compactScale, ink)
       }
 
-      muted.textSize = 27f * scale
-      val metaText = fitText(muted, meta, right - contentX - 36f * scale)
-      canvas.drawText(metaText, contentX, top + 112f * scale, muted)
+      muted.textSize = (27f * compactScale).coerceIn(18f, 34f)
+      val metaText = fitText(muted, meta, maxTextWidth)
+      val metaBaseline = if (showText) centerY + 30f * compactScale else centerY - (muted.ascent() + muted.descent()) / 2f
+      canvas.drawText(metaText, contentX, metaBaseline, muted)
     }
 
     if (items.isEmpty()) {
-      muted.textSize = 24f * scale
-      canvas.drawText("暂时没有要显示的提醒", 34f * scale, firstTop + 72f * scale, muted)
+      muted.textSize = (24f * compactScale).coerceIn(18f, 30f)
+      canvas.drawText("暂时没有要显示的提醒", horizontalMargin, firstTop + 72f * compactScale, muted)
     }
     return bitmap
   }
@@ -277,11 +283,32 @@ class LockRemindAndroidModule : Module() {
       val manager = context.getSystemService(WindowManager::class.java)
       val bounds = manager?.currentWindowMetrics?.bounds
       if (bounds != null) {
-        width = max(width, bounds.width())
-        height = max(height, bounds.height())
+        width = bounds.width()
+        height = bounds.height()
       }
     }
-    return Pair(width.coerceIn(720, 4096), height.coerceIn(1280, 4096))
+    return Pair(width.coerceIn(480, 4096), height.coerceIn(800, 4096))
+  }
+  private fun titleColor(context: Context, backgroundId: String, backgroundUri: String?): Int {
+    val luminance = if (!backgroundUri.isNullOrBlank()) {
+      val sample = decodeSampledBitmap(context, backgroundUri, 8, 8)
+      if (sample == null) {
+        luminanceOf(backgroundColor(backgroundId))
+      } else {
+        var total = 0.0
+        for (x in 0 until sample.width) {
+          for (y in 0 until sample.height) total += luminanceOf(sample.getPixel(x, y))
+        }
+        if (!sample.isRecycled) sample.recycle()
+        total / (sample.width * sample.height).coerceAtLeast(1)
+      }
+    } else {
+      luminanceOf(backgroundColor(backgroundId))
+    }
+    return if (luminance < 0.52) Color.parseColor("#FFF9EA") else Color.parseColor("#17302D")
+  }
+  private fun luminanceOf(color: Int): Double {
+    return (0.2126 * Color.red(color) + 0.7152 * Color.green(color) + 0.0722 * Color.blue(color)) / 255.0
   }
 
   private fun fitText(paint: Paint, value: String, maxWidth: Float): String {

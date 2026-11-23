@@ -65,7 +65,7 @@ const config: ExpoConfig = {
   version: "1.0.0",
   extra: publicRuntime,
   orientation: "portrait",
-  icon: "./assets/images/icon.png",
+  icon: "./assets/images/keepinview-transparent.png",
   scheme: env.scheme,
   userInterfaceStyle: "automatic",
   ios: {
@@ -133,7 +133,7 @@ const config: ExpoConfig = {
     [
       "expo-splash-screen",
       {
-        image: "./assets/images/splash-icon.png",
+        image: "./assets/images/keepinview-transparent.png",
         imageWidth: 200,
         resizeMode: "contain",
         backgroundColor: "#ffffff",

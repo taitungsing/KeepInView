@@ -84,3 +84,14 @@
 - [x] `pnpm check`、`pnpm test`（64 passed、1 skipped）、`pnpm lint`、`git diff --check`、Expo Web export。
 - [x] Expo public config 解析和 Android prebuild 通过；生成工程后已清理临时 `android/` 目录。
 - [ ] Android APK 构建、Pixel Fold/Android 17 的应用通知入口和锁屏排版真机验证；Sandbox 若缺少 SDK/adb 则保留真实阻塞记录。
+
+## CHANGE-017：v0.15 Android 锁屏适配、中文识别、弹窗与透明图标
+**状态：代码实施完成；自动检查 PASS；Android APK/Pixel Fold 真机 NOT_TESTED**
+- [x] Android 锁屏绘制改为依据当前窗口实际尺寸动态适配，卡片内容整体上下居中；锁屏标题改为 `眼前X件事` 并按背景明暗自动选择标题颜色。
+- [x] Pixel Fold 外屏风险修复：不再以资源显示尺寸覆盖当前窗口尺寸；卡片、符号、主文字和元信息按可用宽度收缩，白色卡片文字保持可读。
+- [x] 繁体中文日期/时刻等价词规范化并回填现有日期/时刻字段；新增繁体解析回归用例，未改变提醒数据结构。
+- [x] 发布成功弹窗改为 `已发布到壁纸` 并简化正文；删除确认弹窗改为 `删除这条提醒？`，按钮并列为 `确认删除`、`取消`；移除完成/撤销完成流程。
+- [x] 增加 `一键进入：锁屏界面上的通知`，并调整两条锁屏通知路径标题；两条入口均保留系统通知总页回退。
+- [x] 启动图标和 App 图标切换到外围透明的新 KeepInView Logo；恢复 `pnpm android/ios` 原生运行和 `pnpm preview` Expo 预览双入口。
+- [x] `pnpm check`、`pnpm test`（65 passed、1 skipped）、`pnpm lint`、`git diff --check`、Expo Web export、Expo Android prebuild 通过。
+- [ ] APK 构建、Pixel Fold Android 17 内屏/外屏、其他宽高比设备、真实 Intent 落点和锁屏实际视觉效果；当前 Sandbox 无 Android SDK/adb。

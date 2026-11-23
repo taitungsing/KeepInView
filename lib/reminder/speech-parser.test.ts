@@ -22,6 +22,15 @@ describe("parseSpeechTranscript", () => {
     });
   });
 
+  it("normalizes traditional Chinese date and time expressions", () => {
+    expect(parseSpeechTranscript("下週三中午十二點半吃飯", now)).toMatchObject({
+      parsedDate: "2026-11-25",
+      parsedTime: "12:30",
+      parsedText: "吃飯",
+      parseWarnings: [],
+    });
+  });
+
   it("removes the spoken clock suffix without deleting the matter text", () => {
     expect(parseSpeechTranscript("明天早上7点钟起床", now)).toMatchObject({
       parsedDate: "2026-11-21",

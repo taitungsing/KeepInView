@@ -111,9 +111,9 @@ export async function applyAndroidLockScreen(items: TodoItem[], settings: Displa
     }
     try {
       await nativeModule.updateLockScreenWidget({ widgetText: buildAndroidWidgetText(items, settings) });
-      return { status: "APPLIED", message: "已生成并设置 Android 锁屏壁纸，同时更新了小组件内容。" };
+      return { status: "APPLIED", message: "锁屏壁纸已更新。" };
     } catch {
-      return { status: "APPLIED", message: "Android 锁屏壁纸已应用；小组件暂未更新，可稍后重试。" };
+      return { status: "APPLIED", message: "锁屏壁纸已更新；小组件稍后可重试。" };
     }
   } catch (error) {
     return { status: "FAILED", message: errorMessage(error) };
